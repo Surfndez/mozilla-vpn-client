@@ -38,7 +38,7 @@ VPNFlickable {
                     // Let's hide the alert.
                     VPN.hideUpdateRecommendedAlert();
 
-                    stackview.pop();
+                    mainStackView.pop();
                 }
             }
 
@@ -162,7 +162,7 @@ VPNFlickable {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: VPNTheme.theme.windowMargin / 2
-            color: "transparent"
+            color: VPNTheme.theme.transparent
         }
 
         VPNButton {
@@ -198,9 +198,11 @@ VPNFlickable {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: VPNTheme.theme.windowMargin * 2
-            color: "transparent"
+            color: VPNTheme.theme.transparent
         }
 
     }
+
+    Component.onCompleted: VPN.updateViewShown()
 
 }

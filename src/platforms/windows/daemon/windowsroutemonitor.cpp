@@ -6,6 +6,8 @@
 #include "leakdetector.h"
 #include "logger.h"
 
+#include <QScopeGuard>
+
 namespace {
 Logger logger(LOG_WINDOWS, "WindowsRouteMonitor");
 };  // namespace
@@ -68,13 +70,55 @@ WindowsRouteMonitor::~WindowsRouteMonitor() {
   logger.debug() << "WindowsRouteMonitor destroyed.";
 }
 
+void WindowsRouteMonitor::updateValidInterfaces(int family) {
+  PMIB_IPINTERFACE_TABLE table;
+  DWORD result = GetIpInterfaceTable(family, &table);
+  if (result != NO_ERROR) {
+    logger.warning() << "Failed to retrive interface table." << result;
+    return;
+  }
+  auto guard = qScopeGuard([&] { FreeMibTable(table); });
+
+  // Flush the list of interfaces that are valid for routing.
+  if ((family == AF_INET) || (family == AF_UNSPEC)) {
+    m_validInterfacesIpv4.clear();
+  }
+  if ((family == AF_INET6) || (family == AF_UNSPEC)) {
+    m_validInterfacesIpv6.clear();
+  }
+
+  // Rebuild the list of interfaces that are valid for routing.
+  for (ULONG i = 0; i < table->NumEntries; i++) {
+    MIB_IPINTERFACE_ROW* row = &table->Table[i];
+    if (row->InterfaceLuid.Value == m_luid) {
+      continue;
+    }
+    if (!row->Connected) {
+      continue;
+    }
+
+    if (row->Family == AF_INET) {
+      logger.debug() << "Interface" << row->InterfaceIndex
+                     << "is valid for IPv4 routing";
+      m_validInterfacesIpv4.append(row->InterfaceLuid.Value);
+    }
+    if (row->Family == AF_INET6) {
+      logger.debug() << "Interface" << row->InterfaceIndex
+                     << "is valid for IPv6 routing";
+      m_validInterfacesIpv6.append(row->InterfaceLuid.Value);
+    }
+  }
+}
+
 void WindowsRouteMonitor::updateExclusionRoute(MIB_IPFORWARD_ROW2* data,
                                                void* ptable) {
-  PMIB_IPFORWARD_TABLE2 table = (PMIB_IPFORWARD_TABLE2)ptable;
-  SOCKADDR_INET nexthop;
+  PMIB_IPFORWARD_TABLE2 table = reinterpret_cast<PMIB_IPFORWARD_TABLE2>(ptable);
+  SOCKADDR_INET nexthop = {0};
   quint64 bestLuid = 0;
   int bestMatch = -1;
+  ULONG bestMetric = ULONG_MAX;
 
+  nexthop.si_family = data->DestinationPrefix.Prefix.si_family;
   for (ULONG i = 0; i < table->NumEntries; i++) {
     MIB_IPFORWARD_ROW2* row = &table->Table[i];
     // Ignore routes into the VPN interface.
@@ -95,6 +139,9 @@ void WindowsRouteMonitor::updateExclusionRoute(MIB_IPFORWARD_ROW2* data,
       if (row->DestinationPrefix.Prefix.Ipv6.sin6_family != AF_INET6) {
         continue;
       }
+      if (!m_validInterfacesIpv6.contains(row->InterfaceLuid.Value)) {
+        continue;
+      }
       if (prefixcmp(&data->DestinationPrefix.Prefix.Ipv6.sin6_addr,
                     &row->DestinationPrefix.Prefix.Ipv6.sin6_addr,
                     row->DestinationPrefix.PrefixLength) != 0) {
@@ -102,6 +149,9 @@ void WindowsRouteMonitor::updateExclusionRoute(MIB_IPFORWARD_ROW2* data,
       }
     } else if (data->DestinationPrefix.Prefix.si_family == AF_INET) {
       if (row->DestinationPrefix.Prefix.Ipv4.sin_family != AF_INET) {
+        continue;
+      }
+      if (!m_validInterfacesIpv4.contains(row->InterfaceLuid.Value)) {
         continue;
       }
       if (prefixcmp(&data->DestinationPrefix.Prefix.Ipv4.sin_addr,
@@ -114,10 +164,18 @@ void WindowsRouteMonitor::updateExclusionRoute(MIB_IPFORWARD_ROW2* data,
       continue;
     }
 
+    // Prefer routes with lower metric if we find multiple matches
+    // with the same prefix length.
+    if ((row->DestinationPrefix.PrefixLength == bestMatch) &&
+        (row->Metric >= bestMetric)) {
+      continue;
+    }
+
     // If we got here, then this is the longest prefix match so far.
     memcpy(&nexthop, &row->NextHop, sizeof(SOCKADDR_INET));
     bestLuid = row->InterfaceLuid.Value;
     bestMatch = row->DestinationPrefix.PrefixLength;
+    bestMetric = row->Metric;
   }
 
   // If neither the interface nor next-hop have changed, then do nothing.
@@ -135,11 +193,17 @@ void WindowsRouteMonitor::updateExclusionRoute(MIB_IPFORWARD_ROW2* data,
   }
   data->InterfaceLuid.Value = bestLuid;
   memcpy(&data->NextHop, &nexthop, sizeof(SOCKADDR_INET));
-  CreateIpForwardEntry2(data);
+  if (data->InterfaceLuid.Value != 0) {
+    DWORD result = CreateIpForwardEntry2(data);
+    if (result != NO_ERROR) {
+      logger.error() << "Failed to update route:" << result;
+    }
+  }
 }
 
 bool WindowsRouteMonitor::addExclusionRoute(const QHostAddress& address) {
-  logger.debug() << "Adding exclusion route for" << address.toString();
+  logger.debug() << "Adding exclusion route for"
+                 << logger.sensitive(address.toString());
 
   if (m_exclusionRoutes.contains(address)) {
     logger.warning() << "Exclusion route already exists";
@@ -189,6 +253,7 @@ bool WindowsRouteMonitor::addExclusionRoute(const QHostAddress& address) {
     delete data;
     return false;
   }
+  updateValidInterfaces(family);
   updateExclusionRoute(data, table);
   FreeMibTable(table);
 
@@ -197,7 +262,8 @@ bool WindowsRouteMonitor::addExclusionRoute(const QHostAddress& address) {
 }
 
 bool WindowsRouteMonitor::deleteExclusionRoute(const QHostAddress& address) {
-  logger.debug() << "Deleting exclusion route for" << address.toString();
+  logger.debug() << "Deleting exclusion route for"
+                 << logger.sensitive(address.toString());
 
   for (;;) {
     MIB_IPFORWARD_ROW2* data = m_exclusionRoutes.take(address);
@@ -207,7 +273,8 @@ bool WindowsRouteMonitor::deleteExclusionRoute(const QHostAddress& address) {
 
     DWORD result = DeleteIpForwardEntry2(data);
     if ((result != ERROR_NOT_FOUND) && (result != NO_ERROR)) {
-      logger.error() << "Failed to delete route to" << address.toString()
+      logger.error() << "Failed to delete route to"
+                     << logger.sensitive(address.toString())
                      << "result:" << result;
     }
     delete data;
@@ -221,7 +288,8 @@ void WindowsRouteMonitor::flushExclusionRoutes() {
     MIB_IPFORWARD_ROW2* data = i.value();
     DWORD result = DeleteIpForwardEntry2(data);
     if ((result != ERROR_NOT_FOUND) && (result != NO_ERROR)) {
-      logger.error() << "Failed to delete route to" << i.key().toString()
+      logger.error() << "Failed to delete route to"
+                     << logger.sensitive(i.key().toString())
                      << "result:" << result;
     }
     delete data;
@@ -239,6 +307,7 @@ void WindowsRouteMonitor::routeChanged() {
     return;
   }
 
+  updateValidInterfaces(AF_UNSPEC);
   for (MIB_IPFORWARD_ROW2* data : m_exclusionRoutes) {
     updateExclusionRoute(data, table);
   }

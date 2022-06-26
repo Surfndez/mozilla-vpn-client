@@ -21,7 +21,6 @@ can be used to run tests locally or via the CI.
 
 # Linux-specific scripts
 
-- ./linux/build.sh - compile the client for linux. See the main README.md file.
 - ./linux/ppa_script.sh - upload ubuntu packages to the PPA
 - ./linux/script.sh - compile the client and upload it to the PPA
 - ./linux/utils/commons.sh - common functions for cross-platform scripts
@@ -35,7 +34,6 @@ TODO: unify build.sh and script.sh (or remove build.sh)
 - ./macos/utils/commons.sh - common functions for cross-platform scrips
 - ./macos/import_pkg_resources.py - configure resources for the PKG generation
 - ./macos/scope_only_change.sh - runs tests when needed
-- ./macosx_build.sh
 
 TODO:
 1. scope_only_change.sh should be croll-platform! Do we actually use it?
@@ -43,15 +41,8 @@ TODO:
 
 # Windows-specific scripts
 
+- ./windows/compile.bat - compile the client
 - ./windows/utils/commons.sh - common functions for cross-platform scrips
-- ./windows_build.sh - script for taskcluster
-- ./windows_compile.bat - compile the client
-- ./openssl_compile.bat - compile openssl
-- ./Qt5_static_compile.bat - compile QT5
-
-TODO:
-1. move all the windows scripts into the `windows` folder
-2. remove/unify windows_build.sh and windows_compile.bat
 
 # Wasm-specific scripts
 
@@ -66,7 +57,6 @@ TODO:
 - ./utils/bake_shaders.sh - create the shader resources
 - ./utils/commons.sh - common set of functions
 - ./utils/generate_glean.py - generate glean resources
-- ./utils/generate_i18n_servers.sh - localize city/country names
 - ./utils/generate_strings.py - process the string.yaml file and generate resources
 - ./utils/import_languages.py - process languages and import them
 - ./utils/inspector.py - send commands to the VPN client inspector
@@ -75,12 +65,13 @@ TODO:
 
 # Clang-format utils
 
-TODO: all of these needs to be moved in subfolders, removed, unified, etc.
-
 - ./apply-format - apply clang-format rules
 - ./git-pre-commit-format - configure the pre-commit git hook for clang-formatting
 
-TODO: all of these needs to be moved in subfolders, removed, unified, etc.
+# Addons
+
+- ./addon/build.py - generate a single addon
+- ./addon/generate_all.py generate all the addons
 
 # Others
 

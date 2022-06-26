@@ -5,7 +5,6 @@
 #include "androidcontroller.h"
 #include "androidvpnactivity.h"
 #include "androidutils.h"
-#include "androidjnicompat.h"
 #include "errorhandler.h"
 #include "ipaddress.h"
 #include "leakdetector.h"
@@ -18,15 +17,9 @@
 #include "settingsholder.h"
 #include "l18nstrings.h"
 
-#if QT_VERSION >= 0x060000
-#  include <QtCore/private/qandroidextras_p.h>
-#else
-#  include <QAndroidBinder>
-#  include <QAndroidIntent>
-#  include <QAndroidParcel>
-#  include <QAndroidServiceConnection>
-#  include <QtAndroid>
-#endif
+#include <QJniObject>
+#include <QJniEnvironment>
+#include <QtCore/private/qandroidextras_p.h>
 
 #include <QHostAddress>
 #include <QJsonArray>
@@ -49,6 +42,13 @@ AndroidController::AndroidController() {
 
   auto activity = AndroidVPNActivity::instance();
 
+  connect(
+      activity, &AndroidVPNActivity::serviceConnected, this,
+      []() {
+        AndroidVPNActivity::sendToService(ServiceAction::ACTION_CONTROLLER_INIT,
+                                          "");
+      },
+      Qt::QueuedConnection);
   connect(
       activity, &AndroidVPNActivity::eventInitialized, this,
       [this](const QString& parcelBody) {
@@ -124,7 +124,7 @@ void AndroidController::initialize(const Device* device, const Keys* keys) {
                        sizeof(methods) / sizeof(methods[0]));
   env->DeleteLocalRef(objectClass);
 
-  AndroidVPNActivity::instance()->connectService();
+  AndroidVPNActivity::connectService();
 }
 
 void AndroidController::activate(const HopConnection& hop, const Device* device,
@@ -154,7 +154,7 @@ void AndroidController::activate(const HopConnection& hop, const Device* device,
   jKeys["privateKey"] = keys->privateKey();
 
   QJsonObject jServer;
-  logger.info() << "Server" << hop.m_server.hostname();
+  logger.info() << "Server" << logger.sensitive(hop.m_server.hostname());
   jServer["ipv4AddrIn"] = hop.m_server.ipv4AddrIn();
   jServer["ipv4Gateway"] = hop.m_server.ipv4Gateway();
   jServer["ipv6AddrIn"] = hop.m_server.ipv6AddrIn();
@@ -268,9 +268,7 @@ void AndroidController::startActivityForResult(JNIEnv* env, jobject /*thiz*/,
 
     if (resultCode == ACTIVITY_RESULT_OK) {
       logger.debug() << "VPN PROMPT RESULT - Accepted";
-      AndroidUtils::dispatchToMainThread(
-          [&] { s_instance->resume_activate(); });
-
+      s_instance->resume_activate();
       return;
     }
     // If the request got rejected abort the current
@@ -279,11 +277,5 @@ void AndroidController::startActivityForResult(JNIEnv* env, jobject /*thiz*/,
     AndroidUtils::dispatchToMainThread(
         [&] { emit s_instance->disconnected(); });
   };
-
-#if QT_VERSION >= 0x060000
   QtAndroidPrivate::startActivity(intent, 1337, callback);
-#else
-  QtAndroid::startActivity(intent, 1337, callback);
-#endif
-  return;
 }

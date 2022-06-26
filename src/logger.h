@@ -40,6 +40,8 @@ constexpr const char* LOG_IOS = "ios";
 constexpr const char* LOG_ANDROID = "android";
 #endif
 
+class QJsonObject;
+
 class Logger {
  public:
   Logger(const QString& module, const QString& className);
@@ -58,6 +60,7 @@ class Logger {
     Log& operator<<(const QString& t);
     Log& operator<<(const QStringList& t);
     Log& operator<<(const QByteArray& t);
+    Log& operator<<(const QJsonObject& t);
     Log& operator<<(QTextStreamFunction t);
     Log& operator<<(void* t);
 
@@ -92,9 +95,13 @@ class Logger {
   Log info();
   Log debug();
 
-  // Use this to log sensitive data such as IP address, session tokens, and so
-  // on.
+  // Use this to log sensitive data such as IP address, session tokens, and etc.
+  // When compiled with debug, this allows the sensitive data to be logged.
   QString sensitive(const QString& input);
+
+  // Use this to log keys, which should always be obscured.
+  // When compiled with debug, this truncates the keys instead for readability.
+  QString keys(const QString& input);
 
  private:
   QStringList m_modules;

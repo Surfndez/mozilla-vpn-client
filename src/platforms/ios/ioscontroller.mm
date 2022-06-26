@@ -9,6 +9,7 @@
 #include "keys.h"
 #include "leakdetector.h"
 #include "logger.h"
+#include "models/feature.h"
 #include "mozillavpn.h"
 #include "server.h"
 #include "settingsholder.h"

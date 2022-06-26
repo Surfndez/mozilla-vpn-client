@@ -4,8 +4,8 @@
 
 #include "networkmanager.h"
 #include "constants.h"
-#include "features/featureinapppurchase.h"
 #include "leakdetector.h"
+#include "models/feature.h"
 
 #if MVPN_WINDOWS
 #  include "platforms/windows/windowscommons.h"
@@ -65,22 +65,20 @@ QByteArray NetworkManager::userAgent() {
   QByteArray userAgent;
 
   {
-    QTextStream out(&userAgent);
-    out << "MozillaVPN/" << APP_VERSION << " (";
+    QStringList flags;
+    flags.append(QString("sys:") + NetworkManager::osVersion());
 
-    // System data
-    out << "sys:" << NetworkManager::osVersion();
-
-    if (FeatureInAppPurchase::instance()->isSupported()) {
-      out << "; iap:true";
+    if (Feature::get(Feature::Feature_inAppPurchase)->isSupported()) {
+      flags.append("iap:true");
     }
 
 #ifdef MVPN_EXTRA_USERAGENT
-    out << "; ";
-    out << MVPN_EXTRA_USERAGENT;
+    flags.append(MVPN_EXTRA_USERAGENT);
 #endif
 
-    out << ")";
+    QTextStream out(&userAgent);
+    out << "MozillaVPN/" << Constants::versionString() << " ("
+        << flags.join("; ") << ")";
   }
 
   return userAgent;

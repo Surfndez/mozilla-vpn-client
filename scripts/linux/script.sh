@@ -7,7 +7,9 @@
 . $(dirname $0)/../utils/commons.sh
 
 REVISION=1
-RELEASE=focal
+RELEASE=
+GITREF=
+QTVERSION="qt6"
 SOURCEONLY=N
 PPA_URL=
 DPKG_SIGN="--no-sign"
@@ -23,7 +25,11 @@ helpFunction() {
   print N ""
   print N "Build options:"
   print N "  -r, --release DIST     Build packages for distribution DIST"
+  print N "  -g, --gitref REF       Generated version suffix from REF"
   print N "  -v, --version REV      Set package revision to REV"
+  print N "      --beineri          Build using Stephan Binner's Qt5.15 PPA"
+  print N "      --qt5              Build using Qt5 packages"
+  print N "      --qt6              Build using Qt6 packages (default)"
   print N "      --source           Build source packages only (no binary)"
   print N "      --ppa URL          Upload source packages to PPA at URL (implies: --source)"
   print N ""
@@ -46,7 +52,12 @@ while [[ $# -gt 0 ]]; do
 
   case $key in
   -r | --release)
-    RELEASE="$2"
+    RELEASE+=" $2"
+    shift
+    shift
+    ;;
+  -g | --gitref)
+    GITREF="$2"
     shift
     shift
     ;;
@@ -55,7 +66,20 @@ while [[ $# -gt 0 ]]; do
     shift
     shift
     ;;
+  --beineri)
+    QTVERSION="beineri"
+    shift
+    ;;
+  --qt5)
+    QTVERSION="qt5"
+    shift
+    ;;
+  --qt6)
+    QTVERSION="qt6"
+    shift
+    ;;
   --source)
+    RELEASE="bionic focal impish jammy fedora"
     SOURCEONLY=Y
     shift
     ;;
@@ -84,10 +108,38 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# Fall back to the host operating system if no release was specified
+if [ -z "$RELEASE" ]; then
+  . /etc/os-release
+  RELEASE="$VERSION_CODENAME"
+fi
+
 printn Y "Computing the version... "
-SHORTVERSION=$(cat version.pri | grep VERSION | grep defined | cut -d= -f2 | tr -d \ )
-WORKDIR=mozillavpn-$SHORTVERSION
-print G "$SHORTVERSION"
+# To explain this ugly pile of regex:
+#  1. The grep statement matches a cmake project(...) directive.
+#  2. awk breaks it into tokens separated by whitespace.
+#  3. print whatever token we find after "VERSION"
+SHORTVERSION=$(grep -zoE 'project\s*\([^\(\)]*\)' CMakeLists.txt |
+               awk '{ for (x=1;x<NF;x++) if ($x=="VERSION") print $(x+1) }')
+
+# Adjust the package version if a gitref was provided:
+#  - Pull requests are suffixed with "~pr<Pull Request Number>"
+#  - Release tags force the version to match the tag.
+#  - Release branches are suffixed with "~rc<# of commits since main>"
+#  - The main branch sets a nightly date code.
+if [[ "$GITREF" =~ ^refs/pull/([0-9]+)/merge ]]; then
+  SHORTVERSION="${SHORTVERSION}~pr${BASH_REMATCH[1]}"
+elif [[ "$GITREF" =~ ^refs/tags/v([0-9a-z.]+) ]]; then
+  SHORTVERSION=${BASH_REMATCH[1]}
+elif [[ "$GITREF" =~ ^refs/heads/releases/([0-9][^/]*) ]]; then
+  git fetch --unshallow
+  RCVERSION="~rc$(git rev-list --count --first-parent origin/main..HEAD)"
+  SHORTVERSION="${BASH_REMATCH[1]}${RCVERSION}"
+elif [[ "$GITREF" == "refs/heads/main" ]]; then
+  SHORTVERSION="${SHORTVERSION}~nightly$(date +%Y%m%d)"
+fi
+WORKDIR=mozillavpn-${SHORTVERSION}
+print G "${SHORTVERSION}"
 
 rm -rf .tmp || die "Failed to remove the temporary directory"
 mkdir .tmp || die "Failed to create the temporary directory"
@@ -101,10 +153,15 @@ print G "done."
 print G "Creating the orig tarball"
 
 printn N "Creating the working directory... "
-cd .tmp
-mkdir $WORKDIR || die "Failed"
-rsync -a --exclude='.*' .. $WORKDIR || die "Failed"
+[ -e "CMakeCache.txt" ] && die "Source directory is dirty, refusing to build packages"
+RSYNC_EXCLUDE_DIRS=
+for CACHEFILE in $(find . -maxdepth 2 -name 'CMakeCache.txt' -printf '%P\n'); do
+  RSYNC_EXCLUDE_DIRS="${RSYNC_EXCLUDE_DIRS} --exclude=$(dirname ${CACHEFILE})"
+done
+mkdir -p .tmp/${WORKDIR} || die "Failed"
+rsync -a --exclude='.*' ${RSYNC_EXCLUDE_DIRS} . .tmp/${WORKDIR} || die "Failed"
 print G "done."
+cd .tmp
 
 print Y "Generating glean samples..."
 (cd $WORKDIR && python3 scripts/utils/generate_glean.py) || die "Failed to generate glean samples"
@@ -113,8 +170,12 @@ printn Y "Downloading Go dependencies..."
 (cd $WORKDIR/linux/netfilter && go mod vendor)
 print G "done."
 
-printn Y "Downloading Rust dependencies..."
+printn Y "Downloading Rust dependencies (extension)..."
 (cd $WORKDIR/extension/bridge && mkdir -p .cargo && cargo vendor > .cargo/config.toml)
+print G "done."
+
+printn Y "Downloading Rust dependencies (signature)..."
+(cd $WORKDIR/signature && mkdir -p .cargo && cargo vendor > .cargo/config.toml)
 print G "done."
 
 printn Y "Removing the packaging templates... "
@@ -147,8 +208,8 @@ build_deb_source() {
   rm -rf $WORKDIR/debian || die "Failed"
   cp -r ../linux/debian $WORKDIR || die "Failed"
 
-  mv $WORKDIR/debian/rules.$distro $WORKDIR/debian/rules
-  mv $WORKDIR/debian/control.$distro $WORKDIR/debian/control
+  mv $WORKDIR/debian/rules.$QTVERSION $WORKDIR/debian/rules
+  mv $WORKDIR/debian/control.$QTVERSION $WORKDIR/debian/control
   rm $WORKDIR/debian/control.*
   rm $WORKDIR/debian/rules.*
 
@@ -161,56 +222,40 @@ build_deb_source() {
   (cd $WORKDIR && dpkg-buildpackage --build=source $DPKG_SIGN --no-check-builddeps) || die "Failed"
 }
 
-## For source-only, build all the source bundles we can.
-if [ "$SOURCEONLY" == "Y" ]; then
-  print Y "Configuring the DEB sources..."
-  (which dpkg-buildpackage > /dev/null) && for control in ../linux/debian/control.*; do
-    filename=$(basename $control)
-    distro=$(echo $filename | cut -d'.' -f2)
-
-    build_deb_source $distro $buildtype
-
-    mkdir $distro
-    mv mozillavpn_${SHORTVERSION}-*_source.buildinfo $distro/ || die "Failed"
-    mv mozillavpn_${SHORTVERSION}-*_source.changes $distro/ || die "Failed"
-    mv mozillavpn_${SHORTVERSION}-*.debian.tar.* $distro/ || die "Failed"
-    mv mozillavpn_${SHORTVERSION}-*.dsc $distro/ || die "Failed"
-  done
-
-  print Y "Configuring the RPM spec..."
-  build_rpm_spec
-## Otherwise, build the desired release.
-else
-  case "$RELEASE" in
-    bionic|focal|impish|jammy)
-      build_deb_source $RELEASE
-
-      print Y "Building Debian packages for $RELEASE"
-      (cd $WORKDIR && dpkg-buildpackage --build=binary $DPKG_SIGN) || die "Failed"
-      ;;
-    
-    fedora)
+## Prepare the distribution's packaging sources
+for distro in $RELEASE; do
+  case "$distro" in
+    fedora|rpm)
+      print Y "Building RPM packages for $distro"
       build_rpm_spec
-
-      print Y "Building RPM packages for $RELEASE"
-      rpmbuild --define "_topdir $(pwd)" --define "_sourcedir $(pwd)" -bs mozillavpn.spec
-      RPM=Y
+      rpmbuild --define "_srcrpmdir $(pwd)" --define "_sourcedir $(pwd)" -bs mozillavpn.spec
       ;;
 
     *)
-      die "We support RELEASE focal, bionic, impish, jammy and fedora only"
-      ;; 
+      print Y "Building Debian packages for $distro"
+      build_deb_source $distro
+      ;;
   esac
-fi
+done
 
 print Y "Cleaning up working directory..."
 rm -rf $WORKDIR || die "Failed"
 
+## Handle PPA Uploads
 if [ ! -z "$PPA_URL" ]; then
   print Y "Uploading sources to $PPA_URL"
-  for dist in $(find . -type d -name); do
-    ln -s ../mozillavpn_${SHORTVERSION}.orig.tar.gz $dist/mozillavpn_${SHORTVERSION}.orig.tar.gz
-    dput "$PPA_URL" $dist/mozillavpn_${SHORTVERSION}-*_source.changes
+  for changeset in $(find . -type f -name '*_source.changes'); do
+    dput "$PPA_URL" $changeset
+  done
+fi
+
+## Build Binary packages
+if [ "$SOURCEONLY" != "Y" ]; then
+  for changeset in $(find . -type f -name '*_source.changes'); do
+    print Y "Building binary package from $changeset"
+    dpkg-source -x ${changeset%_source.changes}.dsc
+    (cd $WORKDIR && dpkg-buildpackage --build=binary $DPKG_SIGN) || die "Failed"
+    rm -rf $WORKDIR
   done
 fi
 

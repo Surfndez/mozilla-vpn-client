@@ -12,17 +12,19 @@ Flickable {
     id: vpnFlickable
 
     property var flickContentHeight
-    property var windowHeightExceedsContentHeight: (window.safeContentHeight > flickContentHeight)
+    property bool contentExceedsHeight: height < flickContentHeight
     property bool hideScollBarOnStackTransition: false
+
+    clip: true
 
     function ensureVisible(item) {
         let yPosition = item.mapToItem(contentItem, 0, 0).y;
-        if (windowHeightExceedsContentHeight || item.skipEnsureVisible || yPosition < 0) {
+        if (!contentExceedsHeight || item.skipEnsureVisible || yPosition < 0) {
             return;
         }
 
         const buffer = 20;
-        const itemHeight = Math.min(item.height, VPNTheme.theme.rowHeight) + buffer
+        const itemHeight = Math.max(item.height, VPNTheme.theme.rowHeight) + buffer
         let ext = item.height + yPosition;
         let destinationY;
 
@@ -67,22 +69,45 @@ Flickable {
         duration: 200
     }
 
-    ScrollIndicator.vertical: ScrollIndicator {
+    ScrollBar.vertical: ScrollBar {
+        property var scrollBarWidth: Qt.platform.os === "osx" ? 6 : 10
+        id: scrollBar
+
+        Accessible.ignored: true
+        hoverEnabled: true
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.right: parent.right
+        anchors.rightMargin: Qt.platform.os === "osx" ? 2 : 0
+
         background: Rectangle {
-            color: "transparent"
-            implicitWidth: VPNTheme.theme.windowMargin / 2
+            color: VPNTheme.theme.transparent
+            anchors.fill: parent
         }
 
         contentItem: Rectangle {
-            radius: VPNTheme.theme.windowMargin / 2
-            implicitWidth: VPNTheme.theme.windowMargin / 2 * .75
             color: VPNTheme.colors.grey40
-            opacity: .3
+            width: scrollBar.scrollBarWidth
+            implicitWidth: scrollBar.scrollBarWidth
+            radius: scrollBar.scrollBarWidth
+
+            opacity: scrollBar.pressed ? 0.5 :
+                   scrollBar.interactive && scrollBar.hovered ? 0.4 : 0.3
+            Behavior on opacity {
+                PropertyAnimation {
+                    duration: 100
+                }
+            }
         }
 
-        visible: !windowHeightExceedsContentHeight
-        Accessible.ignored: true
+        font.pixelSize: 0 /* QTBUG-96733 workaround */
+        implicitWidth: scrollBarWidth
+        width: scrollBarWidth
+        minimumSize: 0
+
         opacity: hideScollBarOnStackTransition && (vpnFlickable.StackView.status !== StackView.Active) ? 0 : 1
+        visible: contentExceedsHeight
+
         Behavior on opacity {
             PropertyAnimation {
                 duration: 100

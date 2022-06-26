@@ -7,6 +7,7 @@ loader: mozillavpn_taskgraph.loader.multi_dep:loader
 transforms:
     - mozillavpn_taskgraph.transforms.multi_dep:transforms
     - mozillavpn_taskgraph.transforms.signing:transforms
+    - mozillavpn_taskgraph.transforms.release_index:transforms
     - taskgraph.transforms.task:transforms
 
 kind-dependencies:
@@ -16,20 +17,35 @@ primary-dependency: build
 
 group-by: build-type
 
+only-for-build-types:
+    - android-x64/release
+    - android-x86/release
+    - android-arm64/release
+    - android-armv7/release
+    - linux/opt
+    - macos/opt
+
 job-template:
-    description: Sign MozillaVPN for Android
+    description: Sign MozillaVPN
     worker: {} # Will be configured by signing:transforms
-    signing-format: autograph_apk
-    run-on-tasks-for: [github-push]
+    run-on-tasks-for: []
+    add-branch-index: true
+    signing-format:
+        by-build-type:
+            android.*: autograph_apk
+            linux.*: autograph_debsign
+            macos.*: macapp
+            default: ""
+
     treeherder:
         job-symbol: Bs
         kind: build
+        tier: 1
         platform:
             by-build-type:
                 android-x64/release: android/x86_64
                 android-x86/release: android/x86
                 android-arm64/release: android/arm64-v8a
                 android-armv7/release: android/armv7
-                default: android/all
-                
-        tier: 1
+                linux/opt: linux/all
+                macos/opt: macos/all

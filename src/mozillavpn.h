@@ -8,11 +8,12 @@
 #include "captiveportal/captiveportal.h"
 #include "captiveportal/captiveportaldetection.h"
 #include "closeeventhandler.h"
-#include "connectiondataholder.h"
+#include "connectionbenchmark/connectionbenchmark.h"
 #include "connectionhealth.h"
 #include "constants.h"
 #include "controller.h"
 #include "errorhandler.h"
+#include "ipaddresslookup.h"
 #include "models/devicemodel.h"
 #include "models/feedbackcategorymodel.h"
 #include "models/helpmodel.h"
@@ -25,15 +26,20 @@
 #include "models/user.h"
 #include "models/whatsnewmodel.h"
 #include "networkwatcher.h"
+#include "profileflow.h"
 #include "releasemonitor.h"
 #include "statusicon.h"
+#include "subscriptiondata.h"
+#include "telemetry.h"
 #include "theme.h"
+#include "websockethandler.h"
 
 #include <QList>
 #include <QNetworkReply>
 #include <QObject>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QVariant>
 
 #ifdef MVPN_WINDOWS
 #  include "platforms/windows/windowscommons.h"
@@ -92,13 +98,13 @@ class MozillaVPN final : public QObject {
     SubscriptionFailureAlert,
     GeoIpRestrictionAlert,
     UnrecoverableErrorAlert,
+    AuthCodeSentAlert,
   };
   Q_ENUM(AlertType)
 
   enum LinkType {
     LinkAccount,
     LinkContact,
-    LinkFeedback,
     LinkForgotPassword,
     LinkLeaveReview,
     LinkHelpSupport,
@@ -108,7 +114,10 @@ class MozillaVPN final : public QObject {
     LinkInspector,
     LinkSubscriptionBlocked,
     LinkSplitTunnelHelp,
-    LinkCaptivePortal
+    LinkCaptivePortal,
+    LinkSubscriptionIapApple,
+    LinkSubscriptionFxa,
+    LinkSubscriptionIapGoogle,
   };
   Q_ENUM(LinkType)
 
@@ -118,7 +127,9 @@ class MozillaVPN final : public QObject {
   Q_PROPERTY(QString versionString READ versionString CONSTANT)
   Q_PROPERTY(QString buildNumber READ buildNumber CONSTANT)
   Q_PROPERTY(QString osVersion READ osVersion CONSTANT)
+  Q_PROPERTY(QString devVersion READ devVersion CONSTANT)
   Q_PROPERTY(QString architecture READ architecture CONSTANT)
+  Q_PROPERTY(QString graphicsApi READ graphicsApi CONSTANT)
   Q_PROPERTY(QString platform READ platform CONSTANT)
   Q_PROPERTY(bool updateRecommended READ updateRecommended NOTIFY
                  updateRecommendedChanged)
@@ -129,6 +140,8 @@ class MozillaVPN final : public QObject {
   Q_PROPERTY(bool debugMode READ debugMode CONSTANT)
   Q_PROPERTY(QString currentView READ currentView WRITE setCurrentView NOTIFY
                  currentViewChanged)
+  Q_PROPERTY(
+      QString lastUrl READ lastUrl WRITE setLastUrl NOTIFY lastUrlChanged)
 
  public:
   MozillaVPN();
@@ -145,7 +158,8 @@ class MozillaVPN final : public QObject {
   State state() const;
   AlertType alert() const { return m_alert; }
 
-  const QString& serverPublicKey() const { return m_serverPublicKey; }
+  const QString& exitServerPublicKey() const { return m_exitServerPublicKey; }
+  const QString& entryServerPublicKey() const { return m_entryServerPublicKey; }
 
   bool stagingMode() const;
   bool debugMode() const;
@@ -163,6 +177,7 @@ class MozillaVPN final : public QObject {
   Q_INVOKABLE void openLinkUrl(const QString& linkUrl);
   Q_INVOKABLE void removeDeviceFromPublicKey(const QString& publicKey);
   Q_INVOKABLE void hideAlert() { setAlert(NoAlert); }
+  Q_INVOKABLE void setAlert(AlertType alert);
   Q_INVOKABLE void hideUpdateRecommendedAlert() { setUpdateRecommended(false); }
   Q_INVOKABLE void postAuthenticationCompleted();
   Q_INVOKABLE void telemetryPolicyCompleted();
@@ -186,6 +201,10 @@ class MozillaVPN final : public QObject {
                                        const QString& category);
   Q_INVOKABLE bool validateUserDNS(const QString& dns) const;
   Q_INVOKABLE void hardResetAndQuit();
+  Q_INVOKABLE void crashTest();
+  Q_INVOKABLE void requestDeleteAccount();
+  Q_INVOKABLE void cancelReauthentication();
+  Q_INVOKABLE void updateViewShown();
 #ifdef MVPN_ANDROID
   Q_INVOKABLE void launchPlayStore();
 #endif
@@ -200,8 +219,8 @@ class MozillaVPN final : public QObject {
   CloseEventHandler* closeEventHandler() {
     return &m_private->m_closeEventHandler;
   }
-  ConnectionDataHolder* connectionDataHolder() {
-    return &m_private->m_connectionDataHolder;
+  ConnectionBenchmark* connectionBenchmark() {
+    return &m_private->m_connectionBenchmark;
   }
   ConnectionHealth* connectionHealth() {
     return &m_private->m_connectionHealth;
@@ -212,6 +231,7 @@ class MozillaVPN final : public QObject {
   FeedbackCategoryModel* feedbackCategoryModel() {
     return &m_private->m_feedbackCategoryModel;
   }
+  IpAddressLookup* ipAddressLookup() { return &m_private->m_ipAddressLookup; }
   SupportCategoryModel* supportCategoryModel() {
     return &m_private->m_supportCategoryModel;
   }
@@ -219,12 +239,17 @@ class MozillaVPN final : public QObject {
   LicenseModel* licenseModel() { return &m_private->m_licenseModel; }
   HelpModel* helpModel() { return &m_private->m_helpModel; }
   NetworkWatcher* networkWatcher() { return &m_private->m_networkWatcher; }
+  ProfileFlow* profileFlow() { return &m_private->m_profileFlow; }
   ReleaseMonitor* releaseMonitor() { return &m_private->m_releaseMonitor; }
   ServerCountryModel* serverCountryModel() {
     return &m_private->m_serverCountryModel;
   }
   StatusIcon* statusIcon() { return &m_private->m_statusIcon; }
+  SubscriptionData* subscriptionData() {
+    return &m_private->m_subscriptionData;
+  }
   SurveyModel* surveyModel() { return &m_private->m_surveyModel; }
+  Telemetry* telemetry() { return &m_private->m_telemetry; }
   Theme* theme() { return &m_private->m_theme; }
   WhatsNewModel* whatsNewModel() { return &m_private->m_whatsNewModel; }
   User* user() { return &m_private->m_user; }
@@ -259,19 +284,19 @@ class MozillaVPN final : public QObject {
 
   void silentSwitch();
 
-  const QString versionString() const { return QString(APP_VERSION); }
-  const QString buildNumber() const { return QString(BUILD_ID); }
-  const QString osVersion() const {
+  static QString versionString() { return Constants::versionString(); }
+  static QString buildNumber() { return Constants::buildNumber(); }
+  static QString osVersion() {
 #ifdef MVPN_WINDOWS
     return WindowsCommons::WindowsVersion();
 #else
     return QSysInfo::productVersion();
 #endif
   }
-  const QString architecture() const {
-    return QSysInfo::currentCpuArchitecture();
-  }
-  const QString platform() const { return Constants::PLATFORM_NAME; }
+  static QString architecture() { return QSysInfo::currentCpuArchitecture(); }
+  static QString platform() { return Constants::PLATFORM_NAME; }
+  static QString devVersion();
+  static QString graphicsApi();
 
   void logout();
 
@@ -279,7 +304,7 @@ class MozillaVPN final : public QObject {
 
   void setUpdateRecommended(bool value);
 
-  UserState userState() const { return m_userState; }
+  UserState userState() const;
 
   bool startMinimized() const { return m_startMinimized; }
 
@@ -302,7 +327,8 @@ class MozillaVPN final : public QObject {
 
   void heartbeatCompleted(bool success);
 
-  void setServerPublicKey(const QString& publicKey);
+  void setEntryServerPublicKey(const QString& publicKey);
+  void setExitServerPublicKey(const QString& publicKey);
   void setServerCooldown(const QString& publicKey);
   void setCooldownForAllServersInACity(const QString& countryCode,
                                        const QString& cityCode);
@@ -313,6 +339,12 @@ class MozillaVPN final : public QObject {
   void setCurrentView(const QString& name) {
     m_currentView = name;
     emit currentViewChanged();
+  }
+
+  const QString& lastUrl() const { return m_lastUrl; }
+  void setLastUrl(const QString& url) {
+    m_lastUrl = url;
+    emit lastUrlChanged();
   }
 
   void createTicketAnswerRecieved(bool successful) {
@@ -331,8 +363,6 @@ class MozillaVPN final : public QObject {
   void startSchedulingPeriodicOperations();
 
   void stopSchedulingPeriodicOperations();
-
-  void setAlert(AlertType alert);
 
   bool writeAndShowLogs(QStandardPaths::StandardLocation location);
 
@@ -390,17 +420,16 @@ class MozillaVPN final : public QObject {
   void initializeGlean();
   void sendGleanPings();
   void recordGleanEvent(const QString& gleanSampleName);
+  void recordGleanEventWithExtraKeys(const QString& gleanSampleName,
+                                     const QVariantMap& extraKeys);
   void setGleanSourceTags(const QStringList& tags);
 
   void aboutToQuit();
 
-  // This is used only on android but, if we use #ifdef MVPN_ANDROID, qml engine
-  // complains...
-  void loadAndroidAuthenticationView();
-
   void logsReady(const QString& logs);
 
   void currentViewChanged();
+  void lastUrlChanged();
 
   void ticketCreationAnswer(bool successful);
 
@@ -412,11 +441,12 @@ class MozillaVPN final : public QObject {
     CaptivePortal m_captivePortal;
     CaptivePortalDetection m_captivePortalDetection;
     CloseEventHandler m_closeEventHandler;
-    ConnectionDataHolder m_connectionDataHolder;
+    ConnectionBenchmark m_connectionBenchmark;
     ConnectionHealth m_connectionHealth;
     Controller m_controller;
     DeviceModel m_deviceModel;
     FeedbackCategoryModel m_feedbackCategoryModel;
+    IpAddressLookup m_ipAddressLookup;
     SupportCategoryModel m_supportCategoryModel;
     Keys m_keys;
     LicenseModel m_licenseModel;
@@ -426,8 +456,12 @@ class MozillaVPN final : public QObject {
     ServerCountryModel m_serverCountryModel;
     ServerData m_serverData;
     StatusIcon m_statusIcon;
+    SubscriptionData m_subscriptionData;
+    ProfileFlow m_profileFlow;
     SurveyModel m_surveyModel;
+    Telemetry m_telemetry;
     Theme m_theme;
+    WebSocketHandler m_webSocketHandler;
     WhatsNewModel m_whatsNewModel;
     User m_user;
   };
@@ -437,10 +471,12 @@ class MozillaVPN final : public QObject {
   State m_state = StateInitialize;
   AlertType m_alert = NoAlert;
   QString m_currentView;
+  QString m_lastUrl;
 
   UserState m_userState = UserNotAuthenticated;
 
-  QString m_serverPublicKey;
+  QString m_exitServerPublicKey;
+  QString m_entryServerPublicKey;
 
   QTimer m_alertTimer;
   QTimer m_periodicOperationsTimer;

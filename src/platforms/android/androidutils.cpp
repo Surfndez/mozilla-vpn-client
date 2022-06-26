@@ -3,26 +3,22 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "androidutils.h"
-#include "androidauthenticationlistener.h"
-#include "androidjnicompat.h"
 #include "constants.h"
 #include "leakdetector.h"
 #include "logger.h"
 #include "mozillavpn.h"
 #include "networkrequest.h"
+#include "settingsholder.h"
 #include "qmlengineholder.h"
 #include "jni.h"
 
+#include <QJniObject>
+#include <QJniEnvironment>
 #include <QApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkCookieJar>
 #include <QUrlQuery>
-
-#if QT_VERSION < 0x060000
-#  include <QtAndroid>
-#  include <QAndroidIntent>
-#endif
 
 namespace {
 AndroidUtils* s_instance = nullptr;
@@ -82,65 +78,6 @@ AndroidUtils::~AndroidUtils() {
 
   Q_ASSERT(s_instance == this);
   s_instance = nullptr;
-}
-
-void AndroidUtils::startAuthentication(AuthenticationListener* listener,
-                                       const QUrl& url) {
-  logger.debug() << "Open the authentication view";
-
-  Q_ASSERT(!m_listener);
-  m_listener = listener;
-
-  connect(listener, &QObject::destroyed, this, &AndroidUtils::resetListener);
-
-  m_url = url;
-  emit urlChanged();
-
-  emit MozillaVPN::instance()->loadAndroidAuthenticationView();
-}
-
-bool AndroidUtils::maybeCompleteAuthentication(const QString& url) {
-  logger.debug() << "Maybe complete authentication - url:" << url;
-
-  Q_ASSERT(m_listener);
-
-  logger.debug() << "AndroidWebView is about to load" << url;
-
-  QString apiUrl = NetworkRequest::apiBaseUrl();
-  if (!url.startsWith(apiUrl)) {
-    return false;
-  }
-
-  QUrl loadingUrl(url);
-  if (loadingUrl.path() == "/vpn/client/login/success") {
-    QUrlQuery query(loadingUrl.query());
-    if (!query.hasQueryItem("code")) {
-      emit m_listener->failed(ErrorHandler::RemoteServiceError);
-      m_listener = nullptr;
-      return true;
-    }
-
-    QString code = query.queryItemValue("code");
-    emit m_listener->completed(code);
-    m_listener = nullptr;
-    return true;
-  }
-
-  if (loadingUrl.path() == "/vpn/client/login/error") {
-    emit m_listener->failed(ErrorHandler::AuthenticationError);
-    m_listener = nullptr;
-    return true;
-  }
-
-  return false;
-}
-
-void AndroidUtils::abortAuthentication() {
-  logger.warning() << "Aborting authentication";
-
-  Q_ASSERT(m_listener);
-  emit m_listener->abortedByUser();
-  m_listener = nullptr;
 }
 
 // static
@@ -236,11 +173,7 @@ void AndroidUtils::openNotificationSettings() {
 }
 
 QJniObject AndroidUtils::getActivity() {
-#if QT_VERSION >= 0x060000
   return QNativeInterface::QAndroidApplication::context();
-#else
-  return QtAndroid::androidActivity();
-#endif
 }
 
 int AndroidUtils::GetSDKVersion() {
@@ -251,14 +184,29 @@ int AndroidUtils::GetSDKVersion() {
   return sdk;
 }
 
+QString AndroidUtils::GetManufacturer() {
+  QJniEnvironment env;
+  jclass buildClass = env->FindClass("android/os/Build");
+  jfieldID manuFacturerField =
+      env->GetStaticFieldID(buildClass, "MANUFACTURER", "Ljava/lang/String;");
+  jstring value =
+      (jstring)env->GetStaticObjectField(buildClass, manuFacturerField);
+
+  const char* buffer = env->GetStringUTFChars(value, nullptr);
+  if (!buffer) {
+    logger.error() << "Failed to fetch MANUFACTURER";
+    return QByteArray();
+  }
+  QString res(buffer);
+  logger.info() << "MANUFACTURER: " << res;
+  env->ReleaseStringUTFChars(value, buffer);
+  return res;
+}
+
 void AndroidUtils::runOnAndroidThreadSync(
     const std::function<void()> runnable) {
-#if QT_VERSION >= 0x060000
   QNativeInterface::QAndroidApplication::runOnAndroidMainThread(runnable)
       .waitForFinished();
-#else
-  QtAndroid::runOnAndroidThreadSync(runnable);
-#endif
 }
 
 void AndroidUtils::recordGleanEvent(JNIEnv* env, jobject VPNUtils,

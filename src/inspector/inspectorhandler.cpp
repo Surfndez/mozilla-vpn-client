@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "inspectorhandler.h"
+#include "addonmanager.h"
 #include "constants.h"
 #include "controller.h"
 #include "inspectoritempicker.h"
@@ -11,14 +12,16 @@
 #include "localizer.h"
 #include "logger.h"
 #include "loghandler.h"
+#include "models/feature.h"
+#include "models/featuremodel.h"
 #include "mozillavpn.h"
 #include "networkmanager.h"
 #include "notificationhandler.h"
+#include "profileflow.h"
 #include "qmlengineholder.h"
 #include "serveri18n.h"
 #include "settingsholder.h"
 #include "task.h"
-#include "tutorial.h"
 
 #include <functional>
 
@@ -43,13 +46,17 @@
 #  include <QCoreApplication>
 #endif
 
+#ifdef MVPN_ANDROID
+#  include "platforms/android/androidvpnactivity.h"
+#endif
+
 namespace {
 Logger logger(LOG_INSPECTOR, "InspectorHandler");
 
 bool s_stealUrls = false;
 bool s_forwardNetwork = false;
+bool s_mockFreeTrial = false;
 
-QUrl s_lastUrl;
 QString s_updateVersion;
 QStringList s_pickedItems;
 bool s_pickedItemsSet = false;
@@ -193,18 +200,31 @@ static QList<InspectorSettingCommand> s_settingCommands{
                                                                     : "false";
         }},
 
+    // tips-and-tricks-intro-shown
+    InspectorSettingCommand{
+        "tips-and-tricks-intro-shown", InspectorSettingCommand::Boolean,
+        [](const QByteArray& value) {
+          SettingsHolder::instance()->setTipsAndTricksIntroShown(value ==
+                                                                 "true");
+        },
+        []() {
+          return SettingsHolder::instance()->tipsAndTricksIntroShown()
+                     ? "true"
+                     : "false";
+        }},
 };
 
 struct InspectorCommand {
   QString m_commandName;
   QString m_commandDescription;
   int32_t m_arguments;
-  std::function<QJsonObject(const QList<QByteArray>&)> m_callback;
+  std::function<QJsonObject(InspectorHandler*, const QList<QByteArray>&)>
+      m_callback;
 };
 
 static QList<InspectorCommand> s_commands{
     InspectorCommand{"help", "The help menu", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        QJsonObject obj;
 
                        QString value;
@@ -222,7 +242,7 @@ static QList<InspectorCommand> s_commands{
                      }},
 
     InspectorCommand{"reset", "Reset the app", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        MozillaVPN* vpn = MozillaVPN::instance();
                        Q_ASSERT(vpn);
 
@@ -240,23 +260,23 @@ static QList<InspectorCommand> s_commands{
                      }},
     InspectorCommand{"fetch_network", "Enables forwarding of networkRequests",
                      0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        s_forwardNetwork = true;
                        return QJsonObject();
                      }},
     InspectorCommand{"view_tree", "Sends a view tree", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        return InspectorHandler::getViewTree();
                      }},
 
     InspectorCommand{"quit", "Quit the app", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        MozillaVPN::instance()->controller()->quit();
                        return QJsonObject();
                      }},
 
     InspectorCommand{"pick", "Wait for a click to select an element", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        if (!s_itemPicker) {
                          s_itemPicker = new InspectorItemPicker(qApp);
                          qApp->installEventFilter(s_itemPicker);
@@ -266,7 +286,7 @@ static QList<InspectorCommand> s_commands{
 
     InspectorCommand{"picked", "Retrieve what has been selected with a click",
                      0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        QJsonArray array;
                        for (const QString& element : s_pickedItems) {
                          array.append(element);
@@ -282,7 +302,7 @@ static QList<InspectorCommand> s_commands{
                      }},
 
     InspectorCommand{"has", "Check if an object exists", 1,
-                     [](const QList<QByteArray>& arguments) {
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
                        QJsonObject obj;
                        obj["value"] =
                            !!InspectorUtils::findObject(arguments[1]);
@@ -290,7 +310,7 @@ static QList<InspectorCommand> s_commands{
                      }},
 
     InspectorCommand{"list", "List all properties for an object", 1,
-                     [](const QList<QByteArray>& arguments) {
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
                        QJsonObject obj;
                        QString result;
 
@@ -317,7 +337,7 @@ static QList<InspectorCommand> s_commands{
                          QVariant value = mp.read(item);
                          QString name = mp.name() + QString(padding, ' ');
 
-                         if (value.type() == QVariant::StringList) {
+                         if (value.typeId() == QVariant::StringList) {
                            QStringList list = value.value<QStringList>();
                            if (list.isEmpty()) {
                              result += name + " =\n";
@@ -338,7 +358,7 @@ static QList<InspectorCommand> s_commands{
                      }},
 
     InspectorCommand{"property", "Retrieve a property value from an object", 2,
-                     [](const QList<QByteArray>& arguments) {
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
                        QJsonObject obj;
 
                        QObject* item = InspectorUtils::findObject(arguments[1]);
@@ -358,7 +378,7 @@ static QList<InspectorCommand> s_commands{
                      }},
 
     InspectorCommand{"set_property", "Set a property value to an object", 4,
-                     [](const QList<QByteArray>& arguments) {
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
                        QJsonObject obj;
 
                        QVariant value;
@@ -385,7 +405,7 @@ static QList<InspectorCommand> s_commands{
                      }},
 
     InspectorCommand{"click", "Click on an object", 1,
-                     [](const QList<QByteArray>& arguments) {
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
                        QJsonObject obj;
 
                        QObject* qmlobj =
@@ -412,7 +432,7 @@ static QList<InspectorCommand> s_commands{
                      }},
     InspectorCommand{
         "pushViewTo", "Push a QML View to a StackView", 2,
-        [](const QList<QByteArray>& arguments) {
+        [](InspectorHandler*, const QList<QByteArray>& arguments) {
           QJsonObject obj;
           QString stackViewName(arguments[1]);
           QUrl qrcPath(arguments[2]);
@@ -436,7 +456,7 @@ static QList<InspectorCommand> s_commands{
         }},
 
     InspectorCommand{"click_notification", "Click on a notification", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        NotificationHandler::instance()->messageClickHandle();
                        return QJsonObject();
                      }},
@@ -444,35 +464,41 @@ static QList<InspectorCommand> s_commands{
     InspectorCommand{
         "stealurls",
         "Do not open the URLs in browser and expose them via inspector", 0,
-        [](const QList<QByteArray>&) {
+        [](InspectorHandler*, const QList<QByteArray>&) {
           s_stealUrls = true;
           return QJsonObject();
         }},
+    InspectorCommand{"mockFreeTrial",
+                     "Force the UI to show 7 day trial on 1 year plan", 0,
+                     [](InspectorHandler*, const QList<QByteArray>&) {
+                       s_mockFreeTrial = true;
+                       return QJsonObject();
+                     }},
 
     InspectorCommand{"lasturl", "Retrieve the last opened URL", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        QJsonObject obj;
-                       obj["value"] = s_lastUrl.toString();
+                       obj["value"] = MozillaVPN::instance()->lastUrl();
                        return obj;
                      }},
 
     InspectorCommand{"set_glean_source_tags",
                      "Set Glean Source Tags (supply a comma seperated list)", 1,
-                     [](const QList<QByteArray>& arguments) {
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
                        QStringList tags = QString(arguments[1]).split(',');
                        MozillaVPN::instance()->setGleanSourceTags(tags);
                        return QJsonObject();
                      }},
 
     InspectorCommand{"force_update_check", "Force a version update check", 1,
-                     [](const QList<QByteArray>& arguments) {
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
                        s_updateVersion = arguments[1];
                        MozillaVPN::instance()->releaseMonitor()->runSoon();
                        return QJsonObject();
                      }},
     InspectorCommand{"force_captive_portal_check",
                      "Force a captive portal check", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        MozillaVPN::instance()
                            ->captivePortalDetection()
                            ->detectCaptivePortal();
@@ -482,7 +508,7 @@ static QList<InspectorCommand> s_commands{
     InspectorCommand{
         "force_captive_portal_detection", "Simulate a captive portal detection",
         0,
-        [](const QList<QByteArray>&) {
+        [](InspectorHandler*, const QList<QByteArray>&) {
           MozillaVPN::instance()
               ->captivePortalDetection()
               ->captivePortalDetected();
@@ -492,7 +518,7 @@ static QList<InspectorCommand> s_commands{
 
     InspectorCommand{
         "force_unsecured_network", "Force an unsecured network detection", 0,
-        [](const QList<QByteArray>&) {
+        [](InspectorHandler*, const QList<QByteArray>&) {
           MozillaVPN::instance()->networkWatcher()->unsecuredNetwork("Dummy",
                                                                      "Dummy");
           return QJsonObject();
@@ -504,7 +530,7 @@ static QList<InspectorCommand> s_commands{
         "{countryCode} "
         "{cityCode}",
         2,
-        [](const QList<QByteArray>& arguments) {
+        [](InspectorHandler*, const QList<QByteArray>& arguments) {
           QJsonObject obj;
           if (QString(arguments[1]) != "" && QString(arguments[2]) != "") {
             MozillaVPN::instance()
@@ -519,40 +545,48 @@ static QList<InspectorCommand> s_commands{
           return QJsonObject();
         }},
 
+    InspectorCommand{
+        "force_subscription_management_reauthentication",
+        "Force re-authentication for the subscription management view", 0,
+        [](InspectorHandler*, const QList<QByteArray>&) {
+          MozillaVPN::instance()->profileFlow()->setForceReauthFlow(true);
+          return QJsonObject();
+        }},
+
     InspectorCommand{"activate", "Activate the VPN", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        MozillaVPN::instance()->activate();
                        return QJsonObject();
                      }},
 
     InspectorCommand{"deactivate", "Deactivate the VPN", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        MozillaVPN::instance()->deactivate();
                        return QJsonObject();
                      }},
 
     InspectorCommand{"force_heartbeat_failure", "Force a heartbeat failure", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        MozillaVPN::instance()->heartbeatCompleted(
                            false /* success */);
                        return QJsonObject();
                      }},
 
     InspectorCommand{"hard_reset", "Hard reset (wipe all settings).", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        MozillaVPN::instance()->hardReset();
                        return QJsonObject();
                      }},
 
     InspectorCommand{"logout", "Logout the user", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        MozillaVPN::instance()->logout();
                        return QJsonObject();
                      }},
 
     InspectorCommand{
         "set_setting", "Set a setting", 2,
-        [](const QList<QByteArray>& arguments) {
+        [](InspectorHandler*, const QList<QByteArray>& arguments) {
           QJsonObject obj;
 
           for (const InspectorSettingCommand& setting : s_settingCommands) {
@@ -599,7 +633,7 @@ static QList<InspectorCommand> s_commands{
 
     InspectorCommand{
         "setting", "Get a setting value", 1,
-        [](const QList<QByteArray>& arguments) {
+        [](InspectorHandler*, const QList<QByteArray>& arguments) {
           QJsonObject obj;
 
           for (const InspectorSettingCommand& setting : s_settingCommands) {
@@ -619,8 +653,16 @@ static QList<InspectorCommand> s_commands{
           return obj;
         }},
 
+    InspectorCommand{"settings_filename", "Get the setting filename", 0,
+                     [](InspectorHandler*, const QList<QByteArray>&) {
+                       QJsonObject obj;
+                       obj["value"] =
+                           SettingsHolder::instance()->settingsFileName();
+                       return obj;
+                     }},
+
     InspectorCommand{"languages", "Returns a list of languages", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        QJsonObject obj;
 
                        Localizer* localizer = Localizer::instance();
@@ -635,15 +677,52 @@ static QList<InspectorCommand> s_commands{
                        return obj;
                      }},
 
+    InspectorCommand{"guides", "Returns a list of guide title ids", 0,
+                     [](InspectorHandler*, const QList<QByteArray>&) {
+                       QJsonObject obj;
+
+                       AddonManager* am = AddonManager::instance();
+                       Q_ASSERT(am);
+
+                       QJsonArray guides;
+                       am->forEach([&](Addon* addon) {
+                         if (addon->type() == "guide") {
+                           guides.append(addon->id());
+                         }
+                       });
+
+                       obj["value"] = guides;
+                       return obj;
+                     }},
+
+    InspectorCommand{
+        "feature_tour_features",
+        "Returns a list of feature id's present in the feature tour", 0,
+        [](InspectorHandler*, const QList<QByteArray>&) {
+          QJsonObject obj;
+
+          WhatsNewModel* whatsNewModel =
+              MozillaVPN::instance()->whatsNewModel();
+          Q_ASSERT(whatsNewModel);
+
+          QJsonArray featureIds;
+          for (const QString& featureId : whatsNewModel->featureIds()) {
+            featureIds.append(featureId);
+          }
+
+          obj["value"] = featureIds;
+          return obj;
+        }},
+
     InspectorCommand{"translate", "Translate a string", 1,
-                     [](const QList<QByteArray>& arguments) {
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
                        QJsonObject obj;
                        obj["value"] = qtTrId(arguments[1]);
                        return obj;
                      }},
 
     InspectorCommand{"screen_capture", "Take a screen capture", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        QJsonObject obj;
 
                        QWindow* window = QmlEngineHolder::instance()->window();
@@ -681,7 +760,7 @@ static QList<InspectorCommand> s_commands{
 
     InspectorCommand{
         "servers", "Returns a list of servers", 0,
-        [](const QList<QByteArray>&) {
+        [](InspectorHandler*, const QList<QByteArray>&) {
           QJsonObject obj;
 
           QJsonArray countryArray;
@@ -711,11 +790,25 @@ static QList<InspectorCommand> s_commands{
           obj["value"] = countryArray;
           return obj;
         }},
+#ifdef MVPN_ANDROID
+    InspectorCommand{"android_daemon",
+                     "Send a request to the Daemon {type} {args}", 2,
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
+                       auto activity = AndroidVPNActivity::instance();
+                       Q_ASSERT(activity);
+                       auto type = QString(arguments[1]);
+                       auto json = QString(arguments[2]);
+
+                       ServiceAction a = (ServiceAction)type.toInt();
+                       AndroidVPNActivity::sendToService(a, json);
+                       return QJsonObject();
+                     }},
+#endif
 
     InspectorCommand{
         "reset_surveys",
         "Reset the list of triggered surveys and the installation time", 0,
-        [](const QList<QByteArray>&) {
+        [](InspectorHandler*, const QList<QByteArray>&) {
           SettingsHolder* settingsHolder = SettingsHolder::instance();
           Q_ASSERT(settingsHolder);
 
@@ -726,7 +819,7 @@ static QList<InspectorCommand> s_commands{
         }},
     InspectorCommand{
         "dismiss_surveys", "Dismisses all surveys", 0,
-        [](const QList<QByteArray>&) {
+        [](InspectorHandler*, const QList<QByteArray>&) {
           SettingsHolder* settingsHolder = SettingsHolder::instance();
           Q_ASSERT(settingsHolder);
           auto surveys = MozillaVPN::instance()->surveyModel()->surveys();
@@ -741,7 +834,7 @@ static QList<InspectorCommand> s_commands{
         }},
 
     InspectorCommand{"devices", "Retrieve the list of devices", 0,
-                     [](const QList<QByteArray>&) {
+                     [](InspectorHandler*, const QList<QByteArray>&) {
                        MozillaVPN* vpn = MozillaVPN::instance();
                        Q_ASSERT(vpn);
 
@@ -766,7 +859,7 @@ static QList<InspectorCommand> s_commands{
     InspectorCommand{
         "reset_devices",
         "Remove all the existing devices and add the current one if needed", 0,
-        [](const QList<QByteArray>&) {
+        [](InspectorHandler*, const QList<QByteArray>&) {
           MozillaVPN* vpn = MozillaVPN::instance();
           Q_ASSERT(vpn);
 
@@ -790,12 +883,86 @@ static QList<InspectorCommand> s_commands{
           return QJsonObject();
         }},
 
-    InspectorCommand{"tutorial", "Play a tutorial", 1,
-                     [](const QList<QByteArray>& arguments) {
-                       Tutorial::instance()->play(arguments[1]);
+    InspectorCommand{"open_settings", "Open settings menu", 0,
+                     [](InspectorHandler*, const QList<QByteArray>&) {
+                       MozillaVPN::instance()->settingsNeeded();
+                       return QJsonObject();
+                     }},
+    InspectorCommand{"open_contact_us", "Open in-app support form", 0,
+                     [](InspectorHandler*, const QList<QByteArray>&) {
+                       MozillaVPN::instance()->requestContactUs();
+                       return QJsonObject();
+                     }},
+    InspectorCommand{"is_feature_flipped_on",
+                     "Check if a feature is flipped on", 1,
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
+                       QString featureName = arguments[1];
+                       auto const settings = SettingsHolder::instance();
+                       QStringList flags = settings->featuresFlippedOn();
+
+                       QJsonObject obj;
+                       obj["value"] = flags.contains(featureName);
+                       return obj;
+                     }},
+
+    InspectorCommand{"is_feature_flipped_off",
+                     "Check if a feature is flipped off", 1,
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
+                       QString featureName = arguments[1];
+                       auto const settings = SettingsHolder::instance();
+                       QStringList flags = settings->featuresFlippedOff();
+
+                       QJsonObject obj;
+                       obj["value"] = flags.contains(featureName);
+                       return obj;
+                     }},
+
+    InspectorCommand{"flip_on_feature", "Flip On a feature", 1,
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
+                       QString featureName = arguments[1];
+                       const Feature* feature = Feature::getOrNull(featureName);
+                       if (!feature) {
+                         QJsonObject obj;
+                         obj["error"] = "Feature does not exist";
+                         return obj;
+                       }
+
+                       FeatureModel::instance()->toggleForcedEnable(
+                           arguments[1]);
                        return QJsonObject();
                      }},
 
+    InspectorCommand{"flip_off_feature", "Flip Off a feature", 1,
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
+                       QString featureName = arguments[1];
+                       const Feature* feature = Feature::getOrNull(featureName);
+                       if (!feature) {
+                         QJsonObject obj;
+                         obj["error"] = "Feature does not exist";
+                         return obj;
+                       }
+
+                       FeatureModel::instance()->toggleForcedDisable(
+                           arguments[1]);
+                       return QJsonObject();
+                     }},
+
+    InspectorCommand{"load_addon_manifest", "Load an add-on", 1,
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
+                       QJsonObject obj;
+                       // This is a debugging method. We don't need to compute
+                       // the hash of the addon because we will not be able to
+                       // find it in the addon index.
+                       obj["value"] = AddonManager::instance()->loadManifest(
+                           arguments[1], "INVALID SHA256");
+                       return obj;
+                     }},
+
+    InspectorCommand{"unload_addon", "Unload an add-on", 1,
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
+                       AddonManager::instance()->unload(arguments[1]);
+                       return QJsonObject();
+                     }},
 };
 
 // static
@@ -825,8 +992,6 @@ InspectorHandler::InspectorHandler(QObject* parent) : QObject(parent) {
   connect(NetworkManager::instance()->networkAccessManager(),
           &QNetworkAccessManager::finished, this,
           &InspectorHandler::networkRequestFinished);
-  connect(Tutorial::instance(), &Tutorial::playingChanged, this,
-          &InspectorHandler::tutorialChanged);
 }
 
 InspectorHandler::~InspectorHandler() { MVPN_COUNT_DTOR(InspectorHandler); }
@@ -854,7 +1019,7 @@ void InspectorHandler::recv(const QByteArray& command) {
         return;
       }
 
-      QJsonObject obj = command.m_callback(parts);
+      QJsonObject obj = command.m_callback(this, parts);
       obj["type"] = command.m_commandName;
       send(QJsonDocument(obj).toJson(QJsonDocument::Compact));
       return;
@@ -873,13 +1038,6 @@ void InspectorHandler::logEntryAdded(const QByteArray& log) {
   QJsonObject obj;
   obj["type"] = "log";
   obj["value"] = QString(log).trimmed();
-  send(QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}
-
-void InspectorHandler::tutorialChanged() {
-  QJsonObject obj;
-  obj["type"] = Tutorial::instance()->isPlaying() ? "tutorialStarted"
-                                                  : "tutorialCompleted";
   send(QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
@@ -949,15 +1107,15 @@ QString InspectorHandler::getObjectClass(const QObject* target) {
 }
 
 // static
-void InspectorHandler::setLastUrl(const QUrl& url) { s_lastUrl = url; }
+bool InspectorHandler::stealUrls() { return s_stealUrls; }
 
 // static
-bool InspectorHandler::stealUrls() { return s_stealUrls; }
+bool InspectorHandler::mockFreeTrial() { return s_mockFreeTrial; }
 
 // static
 QString InspectorHandler::appVersionForUpdate() {
   if (s_updateVersion.isEmpty()) {
-    return APP_VERSION;
+    return Constants::versionString();
   }
 
   return s_updateVersion;
@@ -1028,7 +1186,15 @@ QJsonObject InspectorHandler::serialize(QQuickItem* item) {
   return out;
 }
 
-void InspectorHandler::itemsPicked(const QStringList& objectNames) {
+void InspectorHandler::itemsPicked(const QList<QQuickItem*>& objects) {
+  QStringList objectNames;
+  for (QQuickItem* object : objects) {
+    QString objectName = object->objectName();
+    if (!objectName.isEmpty()) {
+      objectNames.append(objectName);
+    }
+  }
+
   s_pickedItems = objectNames;
   s_pickedItemsSet = true;
 

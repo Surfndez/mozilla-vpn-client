@@ -23,7 +23,6 @@
 #include <QNetworkRequest>
 #include <QRegularExpression>
 #include <QUrl>
-#include <QUrlQuery>
 
 // Timeout for the network requests.
 constexpr uint32_t REQUEST_TIMEOUT_MSEC = 15000;
@@ -43,9 +42,7 @@ NetworkRequest::NetworkRequest(Task* parent, int status,
   MVPN_COUNT_CTOR(NetworkRequest);
   logger.debug() << "Network request created by" << parent->name();
 
-#ifndef MVPN_WASM
   m_request.setRawHeader("User-Agent", NetworkManager::userAgent());
-#endif
   m_request.setMaximumRedirectsAllowed(REQUEST_MAX_REDIRECTS);
   m_request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::SameOriginRedirectPolicy);
@@ -108,6 +105,32 @@ NetworkRequest* NetworkRequest::createForGetUrl(Task* parent,
                             QNetworkRequest::NoLessSafeRedirectPolicy);
 
   r->m_request.setUrl(url);
+
+  r->getRequest();
+  return r;
+}
+
+NetworkRequest* NetworkRequest::createForGetHostAddress(
+    Task* parent, const QString& url, const QHostAddress& address) {
+  Q_ASSERT(parent);
+  QUrl requestUrl(url);
+  QString hostname = requestUrl.host();
+
+  NetworkRequest* r = new NetworkRequest(parent, 200, false);
+  r->m_request.setHeader(QNetworkRequest::ContentTypeHeader,
+                         "application/json");
+  r->m_request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                            QNetworkRequest::NoLessSafeRedirectPolicy);
+
+  // Rewrite the request URL to use an explicit host address.
+  if (address.protocol() == QAbstractSocket::IPv6Protocol) {
+    requestUrl.setHost("[" + address.toString() + "]");
+  } else {
+    requestUrl.setHost(address.toString());
+  }
+  r->m_request.setUrl(requestUrl);
+  r->m_request.setRawHeader("Host", hostname.toLocal8Bit());
+  r->m_request.setPeerVerifyName(hostname);
 
   r->getRequest();
   return r;
@@ -280,6 +303,19 @@ NetworkRequest* NetworkRequest::createForAccount(Task* parent) {
   return r;
 }
 
+NetworkRequest* NetworkRequest::createForGetSubscriptionDetails(Task* parent) {
+  Q_ASSERT(parent);
+
+  NetworkRequest* r = new NetworkRequest(parent, 200, true);
+
+  QUrl url(apiBaseUrl());
+  url.setPath("/api/v1/vpn/subscriptionDetails");
+  r->m_request.setUrl(url);
+
+  r->getRequest();
+  return r;
+}
+
 NetworkRequest* NetworkRequest::createForIpInfo(Task* parent,
                                                 const QHostAddress& address) {
   Q_ASSERT(parent);
@@ -444,7 +480,8 @@ NetworkRequest* NetworkRequest::createForFxaAccountStatus(
 // static
 NetworkRequest* NetworkRequest::createForFxaAccountCreation(
     Task* parent, const QString& email, const QByteArray& authpw,
-    const QUrlQuery& query) {
+    const QString& fxaClientId, const QString& fxaDeviceId,
+    const QString& fxaFlowId, double fxaFlowBeginTime) {
   NetworkRequest* r = new NetworkRequest(parent, 200, false);
 
   QUrl url(Constants::fxaApiBaseUrl());
@@ -456,14 +493,13 @@ NetworkRequest* NetworkRequest::createForFxaAccountCreation(
   QJsonObject obj;
   obj.insert("email", email);
   obj.insert("authPW", QString(authpw.toHex()));
-  obj.insert("service", query.queryItemValue("client_id"));
+  obj.insert("service", fxaClientId);
   obj.insert("verificationMethod", "email-otp");
 
   QJsonObject metrics;
-  metrics.insert("deviceId", query.queryItemValue("device_id"));
-  metrics.insert("flowBeginTime",
-                 query.queryItemValue("flow_begin_time").toDouble());
-  metrics.insert("flowId", query.queryItemValue("flow_id"));
+  metrics.insert("deviceId", fxaDeviceId);
+  metrics.insert("flowId", fxaFlowId);
+  metrics.insert("flowBeginTime", fxaFlowBeginTime);
   obj.insert("metricsContext", metrics);
 
   QJsonDocument json;
@@ -474,11 +510,11 @@ NetworkRequest* NetworkRequest::createForFxaAccountCreation(
 }
 
 // static
-NetworkRequest* NetworkRequest::createForFxaLogin(Task* parent,
-                                                  const QString& email,
-                                                  const QByteArray& authpw,
-                                                  const QString& unblockCode,
-                                                  const QUrlQuery& query) {
+NetworkRequest* NetworkRequest::createForFxaLogin(
+    Task* parent, const QString& email, const QByteArray& authpw,
+    const QString& originalLoginEmail, const QString& unblockCode,
+    const QString& fxaClientId, const QString& fxaDeviceId,
+    const QString& fxaFlowId, double fxaFlowBeginTime) {
   NetworkRequest* r = new NetworkRequest(parent, 200, false);
 
   QUrl url(Constants::fxaApiBaseUrl());
@@ -491,19 +527,22 @@ NetworkRequest* NetworkRequest::createForFxaLogin(Task* parent,
   obj.insert("email", email);
   obj.insert("authPW", QString(authpw.toHex()));
   obj.insert("reason", "signin");
-  obj.insert("service", query.queryItemValue("client_id"));
+  obj.insert("service", fxaClientId);
   obj.insert("skipErrorCase", true);
   obj.insert("verificationMethod", "email-otp");
+
+  if (!originalLoginEmail.isEmpty()) {
+    obj.insert("originalLoginEmail", originalLoginEmail);
+  }
 
   if (!unblockCode.isEmpty()) {
     obj.insert("unblockCode", unblockCode);
   }
 
   QJsonObject metrics;
-  metrics.insert("deviceId", query.queryItemValue("device_id"));
-  metrics.insert("flowBeginTime",
-                 query.queryItemValue("flow_begin_time").toDouble());
-  metrics.insert("flowId", query.queryItemValue("flow_id"));
+  metrics.insert("deviceId", fxaDeviceId);
+  metrics.insert("flowId", fxaFlowId);
+  metrics.insert("flowBeginTime", fxaFlowBeginTime);
   obj.insert("metricsContext", metrics);
 
   QJsonDocument json;
@@ -539,7 +578,7 @@ NetworkRequest* NetworkRequest::createForFxaSendUnblockCode(
 // static
 NetworkRequest* NetworkRequest::createForFxaSessionVerifyByEmailCode(
     Task* parent, const QByteArray& sessionToken, const QString& code,
-    const QUrlQuery& query) {
+    const QString& fxaClientId, const QString& fxaScope) {
   NetworkRequest* r = new NetworkRequest(parent, 200, false);
 
   QUrl url(Constants::fxaApiBaseUrl());
@@ -550,10 +589,10 @@ NetworkRequest* NetworkRequest::createForFxaSessionVerifyByEmailCode(
 
   QJsonObject obj;
   obj.insert("code", code);
-  obj.insert("service", query.queryItemValue("client_id"));
+  obj.insert("service", fxaClientId);
 
   QJsonArray scopes;
-  QStringList queryScopes = query.queryItemValue("scope").split("+");
+  QStringList queryScopes = fxaScope.split(" ");
   foreach (const QString& s, queryScopes) {
     QString parsedScope;
     if (s.startsWith("http")) {
@@ -600,7 +639,7 @@ NetworkRequest* NetworkRequest::createForFxaSessionResendCode(
 // static
 NetworkRequest* NetworkRequest::createForFxaSessionVerifyByTotpCode(
     Task* parent, const QByteArray& sessionToken, const QString& code,
-    const QUrlQuery& query) {
+    const QString& fxaClientId, const QString& fxaScope) {
   NetworkRequest* r = new NetworkRequest(parent, 200, false);
 
   QUrl url(Constants::fxaApiBaseUrl());
@@ -611,10 +650,10 @@ NetworkRequest* NetworkRequest::createForFxaSessionVerifyByTotpCode(
 
   QJsonObject obj;
   obj.insert("code", code);
-  obj.insert("service", query.queryItemValue("client_id"));
+  obj.insert("service", fxaClientId);
 
   QJsonArray scopes;
-  scopes.append(query.queryItemValue("scope"));
+  scopes.append(fxaScope);
   obj.insert("scopes", scopes);
 
   QByteArray payload = QJsonDocument(obj).toJson(QJsonDocument::Compact);
@@ -629,7 +668,9 @@ NetworkRequest* NetworkRequest::createForFxaSessionVerifyByTotpCode(
 
 // static
 NetworkRequest* NetworkRequest::createForFxaAuthz(
-    Task* parent, const QByteArray& sessionToken, const QUrlQuery& query) {
+    Task* parent, const QByteArray& sessionToken, const QString& fxaClientId,
+    const QString& fxaState, const QString& fxaScope,
+    const QString& fxaAccessType) {
   NetworkRequest* r = new NetworkRequest(parent, 200, false);
 
   QUrl url(Constants::fxaApiBaseUrl());
@@ -639,13 +680,10 @@ NetworkRequest* NetworkRequest::createForFxaAuthz(
                          "application/json");
 
   QJsonObject obj;
-  obj.insert("client_id", query.queryItemValue("client_id"));
-  obj.insert("state", query.queryItemValue("state"));
-  // QUrl does not covert '+' to <space>. But we need it to split the scopes.
-  obj.insert(
-      "scope",
-      query.queryItemValue("scope", QUrl::FullyDecoded).replace("+", " "));
-  obj.insert("access_type", query.queryItemValue("access_type"));
+  obj.insert("client_id", fxaClientId);
+  obj.insert("state", fxaState);
+  obj.insert("scope", fxaScope);
+  obj.insert("access_type", fxaAccessType);
 
   QByteArray payload = QJsonDocument(obj).toJson(QJsonDocument::Compact);
 
@@ -679,6 +717,51 @@ NetworkRequest* NetworkRequest::createForFxaTotpCreation(
   return r;
 }
 #endif
+
+// static
+NetworkRequest* NetworkRequest::createForFxaAttachedClients(
+    Task* parent, const QByteArray& sessionToken) {
+  NetworkRequest* r = new NetworkRequest(parent, 200, false);
+
+  QUrl url(Constants::fxaApiBaseUrl());
+  url.setPath("/v1/account/attached_clients");
+  r->m_request.setUrl(url);
+  r->m_request.setHeader(QNetworkRequest::ContentTypeHeader,
+                         "application/json");
+
+  HawkAuth hawk = HawkAuth(sessionToken);
+  QByteArray hawkHeader = hawk.generate(r->m_request, "GET", "").toUtf8();
+  r->m_request.setRawHeader("Authorization", hawkHeader);
+
+  r->getRequest();
+  return r;
+}
+
+// static
+NetworkRequest* NetworkRequest::createForFxaAccountDeletion(
+    Task* parent, const QByteArray& sessionToken, const QString& emailAddress,
+    const QByteArray& authpw) {
+  NetworkRequest* r = new NetworkRequest(parent, 200, false);
+
+  QUrl url(Constants::fxaApiBaseUrl());
+  url.setPath("/v1/account/destroy");
+  r->m_request.setUrl(url);
+  r->m_request.setHeader(QNetworkRequest::ContentTypeHeader,
+                         "application/json");
+
+  QJsonObject obj;
+  obj.insert("email", emailAddress);
+  obj.insert("authPW", QString(authpw.toHex()));
+
+  QByteArray payload = QJsonDocument(obj).toJson(QJsonDocument::Compact);
+
+  HawkAuth hawk = HawkAuth(sessionToken);
+  QByteArray hawkHeader = hawk.generate(r->m_request, "POST", payload).toUtf8();
+  r->m_request.setRawHeader("Authorization", hawkHeader);
+
+  r->postRequest(payload);
+  return r;
+}
 
 // static
 NetworkRequest* NetworkRequest::createForFxaSessionDestroy(
@@ -822,7 +905,8 @@ void NetworkRequest::replyFinished() {
   if (m_reply->error() != QNetworkReply::NoError) {
     QUrl::FormattingOptions options = QUrl::RemoveQuery | QUrl::RemoveUserInfo;
     logger.error() << "Network error:" << m_reply->errorString()
-                   << "status code:" << status << "- body:" << data;
+                   << "status code:" << status
+                   << "- body:" << logger.sensitive(data);
     logger.error() << "Failed to access:" << m_request.url().toString(options);
     emit requestFailed(m_reply->error(), data);
     return;
@@ -932,6 +1016,10 @@ void NetworkRequest::handleReply(QNetworkReply* reply) {
           &NetworkRequest::handleRedirect);
   connect(m_reply, &QNetworkReply::finished, this,
           &NetworkRequest::maybeDeleteLater);
+  connect(m_reply, &QNetworkReply::downloadProgress, this,
+          [&](qint64 bytesReceived, qint64 bytesTotal) {
+            requestUpdated(bytesReceived, bytesTotal, m_reply);
+          });
 }
 
 void NetworkRequest::maybeDeleteLater() {

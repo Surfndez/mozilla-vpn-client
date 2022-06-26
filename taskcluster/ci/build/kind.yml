@@ -5,14 +5,18 @@
 loader: taskgraph.loader.transform:loader
 
 transforms:
+    - mozillavpn_taskgraph.transforms.release_index:transforms
     - mozillavpn_taskgraph.transforms.build:transforms
     - taskgraph.transforms.job:transforms
     - taskgraph.transforms.task:transforms
 
+kind-dependencies:
+    - fetch
+    - toolchain
+
 jobs-from:
     - linux.yml
-#    - windows.yml
+    - windows.yml
     - android.yml
-#    - mac.yml
-
-
+    - macos.yml
+    - wasm.yml

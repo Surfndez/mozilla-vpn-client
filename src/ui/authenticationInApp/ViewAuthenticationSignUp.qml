@@ -12,127 +12,43 @@ import components.inAppAuth 0.1
 
 
 VPNInAppAuthenticationBase {
-    // TODO
-    // We show this view when the user is creating an account.
-    // Things are happening in background. The next steps are:
-    // - Verification by email needed
-    // - errors
-
-    property bool signUpEnabled: passwordIsValid(passwordInputCreate.text)
-
-    id: authSignUp
-
     _changeEmailLinkVisible: true
+    _viewObjectName: "authSignUp"
     _menuButtonImageSource: "qrc:/nebula/resources/back.svg"
     _menuButtonOnClick: () => {
         VPNAuthInApp.reset();
     }
-    _menuButtonAccessibleName: "Back"
+    _menuButtonAccessibleName: qsTrId("vpn.main.back")
     _headlineText: VPNAuthInApp.emailAddress
-    _subtitleText: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor"
+    _subtitleText: VPNl18n.InAppAuthFinishAccountCreationDescription
     _imgSource: "qrc:/nebula/resources/avatar.svg"
+    _inputLabel: VPNl18n.InAppAuthCreatePasswordLabel
 
-    _inputs: ColumnLayout {
-        spacing: VPNTheme.theme.vSpacingSmall
+    _inputs: VPNInAppAuthenticationInputs {
+        objectName: "authSignUp"
 
-        VPNBoldLabel {
-            id: passwordLabelCreate
-            text: "Create password"
+        function validatePassword(passwordString) {
+            return VPNAuthInApp.validatePasswordCommons(passwordString)
+                && VPNAuthInApp.validatePasswordLength(passwordString)
+                && VPNAuthInApp.validatePasswordEmail(passwordString)
         }
-
-        VPNPasswordInput {
-            id: passwordInputCreate
-            Layout.fillWidth: true
-            _placeholderText: "secure password" // TODO
-        }
-
-        VPNBoldLabel {
-            id: passwordLabelConfirm
-            text: "Confirm password"
-        }
-
-        VPNPasswordInput {
-            id: passwordInputConfirm
-            Layout.fillWidth: true
-            _placeholderText: "secure password" // TODO
-        }
-
-        VPNContextualAlerts {
-            id: passwordInputCreateWarnings
-            Layout.fillWidth: true
-
-            messages: [
-                {
-                    type: "error",
-                    message: "Common password",
-                    visible: !VPNAuthInApp.validatePasswordCommons(passwordInputCreate.text)
-                },
-                {
-                    type: "error",
-                    message: "Password length",
-                    visible: !VPNAuthInApp.validatePasswordLength(passwordInputCreate.text)
-                },
-                {
-                    type: "error",
-                    message: "Password email",
-                    visible: !VPNAuthInApp.validatePasswordEmail(passwordInputCreate.text)
-                },
-                {
-                    type: "error",
-                    message: "Passwords do not match",
-                    visible: !authSignUp.passwordsMatch()
-                }
-            ]
-        }
-
-        VPNButton {
-            id: createAccountButton
-            enabled: authSignUp.signUpEnabled && VPNAuthInApp.state === VPNAuthInApp.StateSignUp
-            text: "Create account"
-            loaderVisible: VPNAuthInApp.state === VPNAuthInApp.StateSigningUp
-            Layout.fillWidth: true
-
-            onClicked: {
-                if (enabled) {
-                    VPNAuthInApp.setPassword(passwordInputCreate.text);
-                    VPNAuthInApp.signUp();
-                }
-            }
-        }
+        _buttonEnabled: VPNAuthInApp.state === VPNAuthInApp.StateSignUp && validatePassword(activeInput().text)
+        _buttonOnClicked: (inputText) => {
+                              VPNAuthInApp.setPassword(inputText);
+                              VPNAuthInApp.signUp();
+                          }
+        _buttonText: VPNl18n.InAppAuthCreateAccountButton
+        _inputPlaceholderText: VPNl18n.InAppAuthPasswordInputPlaceholder
     }
 
-    _disclaimers: RowLayout {
-        Layout.alignment: Qt.AlignHCenter
-        VPNTextBlock {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            text: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua."
-        }
-    }
+    _disclaimers: VPNInAppAuthenticationLegalDisclaimer {}
 
     _footerContent: Column {
         Layout.alignment: Qt.AlignHCenter
-        spacing: VPNTheme.theme.windowMargin
 
-        VPNLinkButton {
-            labelText: "Cancel"
-            fontName: VPNTheme.theme.fontBoldFamily
+        VPNCancelButton {
             anchors.horizontalCenter: parent.horizontalCenter
-            linkColor: VPNTheme.theme.redButton
-            onClicked: VPNAuthInApp.reset()
+            onClicked: VPN.cancelAuthentication()
         }
-
     }
-
-    function passwordsMatch() {
-        return passwordInputConfirm.text === passwordInputCreate.text
-    }
-
-    function passwordIsValid(passwordString) {
-        return VPNAuthInApp.validatePasswordCommons(passwordString)
-            && VPNAuthInApp.validatePasswordLength(passwordString)
-            && VPNAuthInApp.validatePasswordEmail(passwordString)
-            && passwordsMatch();
-    }
-
 }

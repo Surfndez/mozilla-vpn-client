@@ -11,20 +11,23 @@ import Mozilla.VPN 1.0
 RowLayout {
     id: checkBoxRow
 
-    property var labelText
+    property var labelText: ""
     property var subLabelText: ""
     property bool isChecked
     property bool isEnabled: true
     property bool showDivider: true
     property var leftMargin: 18
     property bool showAppImage: false
+    property alias labelWidth: labelWrapper.width
 
     signal clicked()
 
-    spacing: VPNTheme.theme.windowMargin
+    spacing: VPNTheme.theme.windowMargin * 0.5
 
     VPNCheckBox {
         id: checkBox
+
+        objectName: "checkbox"
         onClicked: checkBoxRow.clicked()
         checked: isChecked
         enabled: isEnabled
@@ -38,9 +41,9 @@ RowLayout {
 
     Rectangle {
         visible: showAppImage
-        width: VPNTheme.theme.windowMargin * 2
-        height: VPNTheme.theme.windowMargin * 2
-        color: "transparent"
+        Layout.preferredWidth: VPNTheme.theme.windowMargin * 2
+        Layout.preferredHeight: VPNTheme.theme.windowMargin * 2
+        color: VPNTheme.theme.transparent
         radius: 4
         Layout.alignment: Qt.AlignTop
 
@@ -73,12 +76,22 @@ RowLayout {
             text: labelText
             color: VPNTheme.theme.fontColorDark
             horizontalAlignment: Text.AlignLeft
+            visible: !!labelText.length
+
+            VPNMouseArea {
+                anchors.fill: undefined
+                width: parent.implicitWidth
+                height: parent.implicitHeight
+                propagateClickToParent: false
+                onClicked: checkBox.clicked()
+            }
         }
 
         VPNTextBlock {
             id: subLabel
 
             Layout.fillWidth: true
+            Layout.preferredWidth: parent.width
             text: subLabelText
             visible: !!subLabelText.length
             wrapMode: showAppImage ? Text.WrapAtWordBoundaryOrAnywhere : Text.WordWrap

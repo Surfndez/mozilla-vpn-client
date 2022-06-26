@@ -64,6 +64,15 @@ VPNButtonBase {
                 color: root.linkColor.defaultColor
             }
 
+        },
+        State {
+            name: uiState.stateFocused
+
+            PropertyChanges {
+                target: label
+                color: root.linkColor.defaultColor
+            }
+
         }
     ]
 
@@ -88,7 +97,7 @@ VPNButtonBase {
 
     background: Rectangle {
         id: backgroundRect
-        color: "transparent"
+        color: VPNTheme.theme.transparent
     }
 
     contentItem: Label {

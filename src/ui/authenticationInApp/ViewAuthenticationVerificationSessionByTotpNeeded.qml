@@ -7,60 +7,46 @@ import QtQuick.Layouts 1.14
 
 import Mozilla.VPN 1.0
 import components 0.1
-import components.forms 0.1
 import components.inAppAuth 0.1
 
 VPNInAppAuthenticationBase {
-    // TODO
-    // we are here if the user is completing the session activation flow.
-    // The TOTP code is required.
-    //
-    // After this step we can go to:
-    // - all done \o/
-    // - error
-    //
-    // Note that "all done" means IAP! So, more likely, you will receive
-    // errors, crashes, a lot of fun things... nothing will work, and more
-    // likely the app will implode.
-    // In theory, this part should be tested on iOS or on Android when we will
-    // have IAP there too.
-
-    Component.onCompleted: console.log("SESSION VERIFICATION BY TOTP")
-
+    _viewObjectName: "authVerificationSessionByTotpNeeded"
     _menuButtonImageSource: "qrc:/nebula/resources/close-dark.svg"
-    _menuButtonOnClick: () => { VPNAuthInApp.reset() }
-    _menuButtonAccessibleName: "TODO: Lorum Ipsum - Back"
-    _headlineText: "Enter 2-factor auth code"
-    _subtitleText: "Enter your 2-factor auth code"
-    _imgSource: "qrc:/ui/resources/logo.svg"
-    _inputLabel: "Enter code"
-
-    _inputs: ColumnLayout {
-        spacing: VPNTheme.theme.vSpacing * 2
-        VPNTextField {
-            id: codeInput
-            Layout.fillWidth: true
+    _menuButtonOnClick: () => {
+        if (isReauthFlow) {
+            cancelAuthenticationFlow();
+        } else {
+            VPN.cancelAuthentication();
         }
+    }
+    _menuButtonAccessibleName: qsTrId("vpn.connectionInfo.close")
+    _headlineText: VPNl18n.InAppAuthSecurityCodeTitle
+    _subtitleText: VPNl18n.InAppAuthSecurityCodeSubtitle
+    _imgSource: "qrc:/nebula/resources/verification-code.svg"
+    _inputLabel: VPNl18n.InAppAuthSecurityCodeLabel
 
-        VPNButton {
-            text: "Verify"
-            enabled: VPNAuthInApp.state === VPNAuthInApp.StateVerificationSessionByTotpNeeded
-            loaderVisible: VPNAuthInApp.state === VPNAuthInApp.StateVerifyingSessionTotpCode
-            onClicked: {
-              VPNAuthInApp.verifySessionTotpCode(codeInput.text);
-            }
-            Layout.fillWidth: true
-        }
+    _inputs: VPNInAppAuthenticationInputs {
+        objectName: "authVerificationSessionByTotpNeeded"
+
+        _buttonEnabled: VPNAuthInApp.state === VPNAuthInApp.StateVerificationSessionByTotpNeeded && activeInput().text.length === VPNAuthInApp.totpCodeLength && !activeInput().hasError
+        _buttonOnClicked: (inputText) => { VPNAuthInApp.verifySessionTotpCode(inputText) }
+        _buttonText: VPNl18n.InAppAuthVerifySecurityCodeButton
+        _inputMethodHints: Qt.ImhDigitsOnly
+        _inputPlaceholderText: VPNl18n.InAppAuthSecurityCodeInputPlaceholder
     }
 
     _footerContent: Column {
         Layout.alignment: Qt.AlignHCenter
-        VPNLinkButton {
-            labelText: "Cancel"
-            fontName: VPNTheme.theme.fontBoldFamily
+
+        VPNCancelButton {
             anchors.horizontalCenter: parent.horizontalCenter
-            linkColor: VPNTheme.theme.redButton
-            onClicked: VPNAuthInApp.reset()
+            onClicked: {
+                if (isReauthFlow) {
+                    cancelAuthenticationFlow();
+                } else {
+                    VPN.cancelAuthentication();
+                }
+            }
         }
     }
 }

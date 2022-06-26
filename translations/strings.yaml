@@ -244,7 +244,11 @@ whatsNewReleaseNotes:
     value: Mozilla VPN is now integrated with the Multi-Account Containers add-on for more privacy and security.
     comment: “Multi-Account Containers” is the name of the add-on and should not be translated.
   multiAccountContainersDescription: You can now use different Mozilla VPN locations in multiple tabs simultaneously.
-
+  connectionInfoDisplayName: Test your speed
+  connectionInfoDescription: You can now run speed tests in Mozilla VPN! Select the performance icon in the top left corner of your screen to test your connection speed while using VPN.
+  connectionInfoDescriptionShort: You can now run speed tests within the VPN to check your connection speed.
+  easyProfileDisplayName: Easier-to-use profile
+  easyProfileDescription: Now accessible from the VPN app, users can view their personal information, subscription summary and payment information within the subscription profile page.
 
 # Adding functionality for users selecting custom DNS settings, associated settings nav items, headers, and selectable options. Some is not included in 2.5.
 customDNSSettings:
@@ -271,12 +275,12 @@ networkSettings:
 
 captivePortalAlert:
   title: Captive portal detected!
-  header: A captive portal is when the guest Wi-Fi you are using requires you to log in to get internet access. 
-  actionPreActivation: You can turn on your VPN once you have gained internet access by logging in to the portal. 
-  actionPostActivation: You must turn off your VPN in order to see the portal, and turn it back on once you have logged in. 
+  header: A captive portal is when the guest Wi-Fi you are using requires you to log in to get internet access.
+  actionPreActivation: You can turn on your VPN once you have gained internet access by logging in to the portal.
+  actionPostActivation: You must turn off your VPN in order to see the portal, and turn it back on once you have logged in.
   buttonTextPreActivation: Okay
   buttonTextPostActivation: Turn off VPN
-  
+
 notifications:
   captivePortalBlockTitle: Guest Wi-Fi portal blocked
   captivePortalBlockMessage2: The guest Wi-Fi network you’re connected to requires action. Click to turn off VPN to see the portal.
@@ -314,7 +318,9 @@ settings:
     value: Tunnel VPN through port 53/DNS
     comment: Tunnel is used as a verb, as in to direct traffic through
   tunnelPort53Description: Use port 53/DNS for Wireguard traffic, which may help evade firewalls
-
+  crashOptInDescription:
+    value: Allow Mozilla VPN to automatically send crash reports to help fix unexpected crashes
+    comment: This is the description of a checkbox option to allow the app to send crash reports without a user prompt
 
 aboutUs:
   licenses: Licenses
@@ -342,6 +348,7 @@ genericError:
 
 # Connection Info Screen
 connectionInfo:
+  openButton: Connection Info
   labelBitps:
     value: bit/s
     comment: Bits per second
@@ -402,7 +409,7 @@ connectionInfo:
   highBulletThree:
     value: Online gaming
     comment: This is a bullet item in the connection section for high speedtest results
-    
+
 crashreporter:
   mainTitle:
     value: Mozilla Crash Report
@@ -419,6 +426,9 @@ crashreporter:
   dontSendButton:
     value: No thanks
     comment: User does not agree to send a crash report.
+  crashOptInDialogDescription:
+    value:  Don’t show this again. Autosend crash reports to Mozilla.
+    comment:  This is a description for a checkbox on the crash reporter dialog.
 
 serverUnavailableModal:
   headerText: Server unavailable
@@ -443,10 +453,243 @@ mobileOnboarding:
   alreadyASubscriber: Already a subscriber?
 
 inAppAuth:
+  emailInputPlaceholder: Enter email
   changeEmailLink: Change email
   signInButton: Sign in
   signInSubtitle: Continue to Mozilla VPN by signing in with your Firefox account
+  reauthSignInSubtitle: To continue, please confirm with your Firefox account password.
+  createPasswordLabel:
+    value: Create password
+    comment: This is a label displayed on the password creation screen.
   forgotPasswordLink: Forgot your password?
   passwordInputPlaceholder: Enter password
   passwordInputLabel: Password
-  invalidPasswordErrorMessage: Invalid password. Please try again
+  passwordHintCharacterLength:
+    value: Must be at least 8 characters
+    comment: This is a hint for the user - they must provide a password with at least 8 characters
+  passwordHintEmailAddressAsPassword:
+    value: Must not be your email address
+    comment: This is a hint for the user - they must provide a password that does not match their email.
+  passwordHintCommonPassword:
+    value: Must not be a common password
+    comment: This is a hint for the user - password they provide must not be a common password. Ex. password.
+  productUpdateOptInDescription:
+    value: I’d like to receive product update emails from Firefox.
+    comment: Checkbox label for users to opt in, when creating an account, to receive product update emails from Firefox.
+  createAccountButton: Create account
+  finishAccountCreationDescription:
+    value: Finish creating your Firefox account to continue to Mozilla VPN
+    comment: User message prompting user to finish creating their account to use Mozilla VPN.
+  emailVerificationDescription:
+    value: Open your email and enter the verification code that was sent.
+    comment: User has been sent a verification email containing a code.
+  invalidPasswordErrorMessage:
+    value: Invalid password. Please try again
+    comment: User has submitted an invalid password.
+  invalidCodeErrorMessage:
+    value: Invalid code. Please try again
+    comment: User provided did not provide a correct security code.
+  invalidEmailErrorMessage:
+    value: Invalid email. Please try again
+    comment: Generic message for when user submits incorrect email.
+  invalidEmailFormatErrorMessage:
+    value: Email format not supported. Please try again with a different email
+    comment: User is providing us an email that is not formatted correctly. Ex. jsmith&gmail.com
+  # Verification code is used when user is creating a new account.
+  verificationCodeTitle: Enter verification code
+  unblockCodeInputPlaceholder:
+    value: Enter 8-digit code
+    comment: Placeholder text for input element asking user for 8-digit verification code from their email.
+  sessionEmailCodeInputPlaceholder:
+    value: Enter 6-digit code
+    comment: Placeholder text for input element asking user for 6-digit verification code from their email.
+  verifySecurityCodeButton: Verify
+  resendCodeLink:
+    value: Resend code
+    comment: This link allows the user to request for another 6-digit verification code to be sent to their email.
+  # Security code is used for 2FA purposes.
+  securityCodeLabel:
+    value: Security code
+    comment: Label for input asking user for their security code.
+  securityCodeTitle:
+    value: Enter security code
+    comment: Title for app screen asking user for their security code.
+  securityCodeSubtitle:
+    value: Open your authentication app and enter the security code it provides.
+    comment: User is asked for a security code from their authentication app for verification.
+  securityCodeInputPlaceholder:
+    value: Enter 6-digit code
+    comment: Placeholder text for input element asking user for TOTP 6-digit verification code.
+  informationUsageDisclaimer:
+    value: We only use your email to create your account or sign in. We will never sell it to a third party.
+    comment: Non-op text that informs user about how Mozilla will not sell it to a third party.
+  signInFailedPopupTitle: Sign-in failed
+  signInFailedPopupDescription:
+    value: You’ve made too many attempts to sign in. You won’t be able to try again with this account for 15 minutes.
+    comment: User has been unable to sign in correctly, they have a cool down period of 15 minutes until they can try again.
+  signInBlockedForOneMinute:
+    value: You’ve made too many attempts to sign in. You won’t be able to try again with this account for 1 minute.
+    comment: User has been unable to sign in correctly, they have a cool down period of 1 minute until they can try again.
+  problemEmailTypeNotSupported:
+    value: Primary account email required for sign-in
+    comment: App screen that informs the user there was an error signing them in - this is the message.
+  problemSendingEmailTitle:
+    value: Problem sending email…
+    comment: App screen that informs the user there was an error sending them their verification code email - this is the title.
+  problemSendingEmailErrorMessage:
+    value: Sorry, we were unable to send you a verification code.
+    comment: App screen that informs the user there was an error sending them their verification code email - this is the message.
+  enterEmailAddressDescription: Enter your email address to continue using Mozilla VPN
+  termsOfServiceAndPrivacyDisclaimer:
+    value: By continuing, you agree to the <a href="terms-of-service">Terms of Service</a> and the <a href="privacy-notice">Privacy Notice</a>.
+    comment:  Do not remove or translate the markup '<a href="terms-of-service">', '<a href="privacy-notice">', '</a>'.
+  emailTokenResentAlert:
+    value: We’ve resent your code to your email.
+    comment: User has requested to send a new email containing the 6-digit pin to confirm their email address.
+
+deleteAccount:
+  authSubheadline: To delete your VPN account, please sign in with your Firefox account password.
+  authButtonLabel: Continue
+  headline: Delete Firefox account
+  subheadline:
+    value: "Your Firefox account (%1) is connected to Mozilla products that keep you secure and productive on the web. Please acknowledge that by deleting your account:"
+    comment: "%1 is the email address that is associated with the current account"
+  optionDescriptionOne:
+    value: Any paid subscriptions you have will be cancelled (Except Pocket)
+    comment: Text that belongs to a checkbox that the user has to check in order before they can delete their account.
+  optionDescriptionTwo:
+    value: You may lose saved information and features within Mozilla products
+    comment: Text that belongs to a checkbox that the user has to check in order before they can delete their account.
+  optionDescriptionThree:
+    value: Reactivating with this email may not restore your saved information
+    comment: Text that belongs to a checkbox that the user has to check in order before they can delete their account.
+  optionDescriptionFour:
+    value: Any extensions and themes that you’ve published to addons.mozilla.org will be deleted
+    comment: Text that belongs to a checkbox that the user has to check in order before they can delete their account.
+  buttonLabel: Delete account
+
+#Accessibility
+accessibility:
+  currentIndexFocusedOfTotalItemsInGroup:
+    value: "%1 of %2"
+    comment:
+      - Used by screen readers to explain to users which item they are currently focused on, and how many items there are total in a group.
+      - For example, given a list with 15 items. If a user selects the 3rd item, we want the screen reader to read out "3 of 15".
+      - The %1 represents the index of the currently focused item by the screen reader.
+      - The %2 represents the total number of items in the group.
+  selectedAndItemName:
+    value: "Selected item: %1"
+    comment: 
+      - Used by screen readers to denote that a particular item is currently selected.
+      - For example, given a segmented control with 2 items, where the first item is currently selected. We want the screen reader to read out "Selected, <item name>".
+      - The %1 represents the name of the selected item.
+
+freeTrials:
+  startYourFreeTrial: 
+    value: Sign up to start your 7-day free trial.
+    comment: This string appears above the 'Sign up' button on mobile onboarding views
+  freeTrialLabel: 7-day free trial
+
+tipsAndTricks:
+  settingsEntryLabel: VPN tips and tricks
+  featureTourCardTitle: Tour the VPN
+  featureTourCardDescription: Take a tour of Mozilla VPN to learn how the latest features help you protect your online privacy.
+  quickTipsTitle: Quick tips
+  quickTipsDescription: Let us help you get the most out of Mozilla VPN
+  quickTipsGuideViewTitle: Quick tip
+  introModalDescription: Here’s a great list of useful tips and tricks to get the best out of your Mozilla VPN experience. Check it out now or find it anytime in the settings.
+
+subscriptionManagement:
+  menuTitle:
+    value: Profile
+    comment: Menu title for a view with details on the users account.
+  summaryHeadline:
+    value: Subscription summary
+    comment: Headline for a list with information on the subscription plan of the user.
+  paymentHeadline:
+    value: Payment Information
+    comment: Headline for a list with information on the payment information the user provided for their subscription.
+  planLabel:
+    value: Subscription plan
+    comment: Label for the selected subscription plan the user currently is subscribed to.
+  planValueMonthly:
+    value: "%1 Monthly"
+    comment: The %1 represents a localized currency string.
+  planValueHalfYearly:
+    value: "%1 Half-yearly"
+    comment: The %1 represents a localized currency string.
+  planValueYearly:
+    value: "%1 Yearly"
+    comment: The %1 represents a localized currency string.
+  statusLabel:
+    value: Status
+    comment: Label for the current status of the subscription.
+  statusInactive:
+    value: Inactive
+    comment: Text for a label that indicates an inactive subscription.
+  statusActive:
+    value: Active
+    comment: Text for a label that indicates an active subscription.
+  nextLabel:
+    value: Next billed
+    comment: Label for the upcoming date on which the user will be billed for their subscription.
+  activatedLabel:
+    value: Active since
+    comment: Label for the date on which the subscription was activated.
+  expiresLabel:
+    value: Expires
+    comment: Label for the upcoming date on which the subscription will expire.
+  subscriptionPlatformLabel:
+    value: "%1 subscription"
+    comment:
+      - The %1 represents the subscription platform.
+      - Values for %1 could be “Apple” or “Google” for example.
+  cardLast4:
+    value: "Card ending in %1"
+    comment: The %1 represents the last four digits of a credit card.
+  cardExpiresLabel:
+    value: Expires
+    comment: Label for the date on which the payment method expires.
+  manageSubscriptionButton:
+    value: Manage subscription
+    comment: Label for a button that will take the user to a view where they can manage their subscription.
+
+paymentMethods:
+  amex: American Express
+  diners: Diners Club
+  discover: Discover
+  jcb: JCB
+  iapApple: Apple subscription
+  iapGoogle: Google subscription
+  mastercard: Mastercard
+  paypal: PayPal
+  unionpay: UnionPay
+  visa: Visa
+
+tutorialPopup:
+  tutorialCompleteHeadline: Well done!
+  tutorialCompletePrimaryButtonLabel: Let’s go!
+  secondaryButtonLabel: Come back later
+  leaveTutorialButton: Leave tutorial
+
+  tutorialLeaveHeadline: Leave tutorial?
+  tutorialLeaveSubtitle: Looks like you haven’t finished the tutorial quite yet. Would you like to continue and finish now or quit and come back later?
+  tutorialLeavePrimaryButtonLabel: Resume tutorial
+
+global:
+  expand:
+    value: Expand
+    comment: Action used in the context of an expandable/collapsible card component
+  collapse:
+    value: Collapse
+    comment: Action used in the context of an expandable/collapsible card component
+  vpnUser: 
+    value: VPN User
+    comment: Fallback string for users who have not specified a Display Name.
+  discoverNow: 
+    value: Discover now
+    comment: Label for button used in intro modals to discover new features.
+  goBack:
+    value: Go back
+    comment: Label for button used in intro modals to return to the app.
+    

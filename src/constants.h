@@ -6,8 +6,7 @@
 #define CONSTANTS_H
 
 #include <stdint.h>
-
-class QString;
+#include <QString>
 
 namespace Constants {
 
@@ -15,6 +14,11 @@ namespace Constants {
 bool inProduction();
 const QString& getStagingServerAddress();
 void setStaging();
+
+// Project version and build strings.
+QString versionString();
+QString buildNumber();
+QString envOrDefault(const QString& name, const QString& defaultValue);
 
 // Number of msecs for the captive-portal block alert.
 constexpr uint32_t CAPTIVE_PORTAL_ALERT_MSEC = 4000;
@@ -31,6 +35,14 @@ constexpr int RECENT_CONNECTIONS_MAX_COUNT = 5;
 // Cooldown period for unresponsive servers
 constexpr uint32_t SERVER_UNRESPONSIVE_COOLDOWN_SEC = 300;
 
+// Number of msecs for max runtime of the connection benchmarks.
+constexpr uint32_t BENCHMARK_MAX_DURATION_PING = 3000;
+constexpr uint32_t BENCHMARK_MAX_DURATION_DOWNLOAD = 15000;
+constexpr uint32_t BENCHMARK_THRESHOLD_SPEED_FAST = 25000000;    // 25 Megabit
+constexpr uint32_t BENCHMARK_THRESHOLD_SPEED_MEDIUM = 10000000;  // 10 Megabit
+constexpr const char* BENCHMARK_DOWNLOAD_URL =
+    "https://archive.mozilla.org/pub/vpn/speedtest/50m.data";
+
 #if defined(UNIT_TEST)
 #  define CONSTEXPR(type, functionName, releaseValue, debugValue, \
                     testingValue)                                 \
@@ -42,15 +54,6 @@ constexpr uint32_t SERVER_UNRESPONSIVE_COOLDOWN_SEC = 300;
       return inProduction() ? releaseValue : debugValue;          \
     }
 #endif
-
-// Let's refresh the IP address any 10 minutes (in milliseconds).
-CONSTEXPR(uint32_t, ipAddressTimerMsec, 600000, 10000, 500)
-
-// Let's check the connection status any second.
-CONSTEXPR(uint32_t, checkStatusTimerMsec, 1000, 1000, 0)
-
-// Number of points for the charts.
-CONSTEXPR(int, chartsMaxPoints, 30, 30, 30);
 
 // Any 6 hours, a new check
 CONSTEXPR(uint32_t, releaseMonitorMsec, 21600000, 4000, 0)
@@ -67,6 +70,9 @@ CONSTEXPR(uint32_t, statusIconAnimationMsec, 200, 200, 0)
 
 // How often glean pings are sent
 CONSTEXPR(uint32_t, gleanTimeoutMsec, 1200000, 4000, 0)
+
+// How often to check in on the controller state
+CONSTEXPR(uint32_t, controllerPeriodicStateRecorderMsec, 10800000, 60000, 0)
 
 // How often we check the surveys to be executed (no network requests are done
 // for this check)
@@ -87,8 +93,15 @@ constexpr auto CRASH_STAGING_URL = "https://crash-reports.allizom.org/submit";
 
 constexpr const char* LOGO_URL = ":/nebula/resources/logo-dock.png";
 
-PRODBETAEXPR(const char*, fxaApiBaseUrl, "https://api.accounts.firefox.com",
-             "https://api-accounts.stage.mozaws.net")
+constexpr const char* APPLE_SUBSCRIPTIONS_URL =
+    "https://apps.apple.com/account/subscriptions";
+
+constexpr const char* GOOGLE_SUBSCRIPTIONS_URL =
+    "https://play.google.com/store/account/subscriptions";
+
+PRODBETAEXPR(QString, fxaApiBaseUrl, "https://api.accounts.firefox.com",
+             envOrDefault("MVPN_FXA_API_BASE_URL",
+                          "https://api-accounts.stage.mozaws.net"))
 PRODBETAEXPR(const char*, fxaUrl, "https://accounts.firefox.com",
              "https://accounts.stage.mozaws.net")
 PRODBETAEXPR(
@@ -100,6 +113,15 @@ PRODBETAEXPR(
     const char*, balrogRootCertFingerprint,
     "97e8ba9cf12fb3de53cc42a4e6577ed64df493c247b414fea036818d3823560e",
     "3c01446abe9036cea9a09acaa3a520ac628f20a7ae32ce861cb2efb70fa0c745");
+PRODBETAEXPR(
+    QString, addonSourceUrl,
+    "https://mozilla-mobile.github.io/mozilla-vpn-client/addons/",  // TODO
+    envOrDefault("MVPN_ADDON_URL",
+                 "https://mozilla-mobile.github.io/mozilla-vpn-client/addons/"))
+
+PRODBETAEXPR(const char*, addonPublicKeyFile,
+             ":/addons_signature/production.der",
+             ":/addons_signature/staging.der");
 
 #undef PRODBETAEXPR
 

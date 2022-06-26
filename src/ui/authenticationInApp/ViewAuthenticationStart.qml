@@ -7,65 +7,37 @@ import QtQuick.Layouts 1.14
 
 import Mozilla.VPN 1.0
 import components 0.1
-import components.forms 0.1
 import components.inAppAuth 0.1
 
 VPNInAppAuthenticationBase {
-
-    // TODO
-    // This is step 1 in the authentication/account creation flow.
-    // We need to collect an email address.
-    // At this point we do not know if we are going to sign-in or sign-up.
-    // On submit, user is routed to password entry or creation based on account status
-
-    // TODOs (likely there are more)
-    // Add final content when available and images
-    // Form interaction polish
-    // Show form error messages
-
-    _menuButtonOnClick: () => {VPN.cancelAuthentication() }
+    _viewObjectName: "authStart"
+    _menuButtonOnClick: () => { VPN.cancelAuthentication() }
     _menuButtonImageSource: "qrc:/nebula/resources/back.svg"
-    _menuButtonAccessibleName: "Back"
+    _menuButtonAccessibleName:  qsTrId("vpn.main.back")
     _headlineText: "Mozilla VPN"
-    _subtitleText: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut"
+    _subtitleText: VPNl18n.InAppAuthEnterEmailAddressDescription
     _imgSource: "qrc:/ui/resources/logo.svg"
-    _inputLabel: "Email address"
+    _inputLabel: VPNl18n.InAppAuthEmailInputPlaceholder
 
-    _inputs: ColumnLayout {
-        spacing: VPNTheme.theme.vSpacing * 2
-        VPNTextField {
-            id: emailInput
-            hasError: !VPNAuthInApp.validateEmailAddress(emailInput.text)
-            _placeholderText: "Enter email"
-            Layout.fillWidth: true
-        }
-        VPNButton {
-            text: "Continue"
-            enabled: VPNAuthInApp.state === VPNAuthInApp.StateStart && emailInput.text.length !== 0 && !emailInput.hasError
-            loaderVisible: VPNAuthInApp.state === VPNAuthInApp.StateCheckingAccount
-            onClicked: VPNAuthInApp.checkAccount(emailInput.text);
-            Layout.fillWidth: true
-        }
+    _inputs: VPNInAppAuthenticationInputs {
+        objectName: "authStart"
+        _buttonEnabled: VPNAuthInApp.state === VPNAuthInApp.StateStart && activeInput().text.length !== 0 && !activeInput().hasError
+        _buttonOnClicked: (inputText) => { VPNAuthInApp.checkAccount(inputText); }
+        _buttonText: qsTrId("vpn.postAuthentication.continue")
+        _inputMethodHints: Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
+        _inputPlaceholderText: VPNl18n.InAppSupportWorkflowSupportEmailFieldPlaceholder
     }
 
     _disclaimers: RowLayout {
         spacing: VPNTheme.theme.vSpacing / 2
-        Rectangle {
-            Layout.alignment: Qt.AlignTop
-            Layout.topMargin: 2
-            height: VPNTheme.theme.vSpacing
-            width: VPNTheme.theme.vSpacing
-            color: "transparent"
-
-            VPNIcon {
-                source: "qrc:/ui/resources/logo.svg"
-                anchors.centerIn: parent
-            }
+        VPNIcon {
+            source: "qrc:/nebula/resources/shield-green50.svg"
+            Layout.alignment: Qt.AlignLeft | Qt.AlignTop
         }
 
         VPNTextBlock {
             id: txt
-            text: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua."
+            text: VPNl18n.InAppAuthInformationUsageDisclaimer
             Layout.fillWidth: true
         }
     }

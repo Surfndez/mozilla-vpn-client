@@ -10,8 +10,6 @@ import Mozilla.VPN 1.0
 import components 0.1
 import components.forms 0.1
 
-import org.mozilla.Glean 0.30
-import telemetry 0.30
 
 
 Item {
@@ -31,18 +29,15 @@ Item {
         id: vpnFlickable
         property bool vpnIsOff: (VPNController.state === VPNController.StateOff)
         flickContentHeight: col.height + VPNTheme.theme.menuHeight
-        anchors.top: parent.top
-        anchors.topMargin: VPNTheme.theme.menuHeight
-        height: root.height - menu.height
-        anchors.left: parent.left
-        anchors.right: parent.right
+        anchors.fill: parent
         interactive: (VPNSettings.protectSelectedApps)
         Component.onCompleted: {
             console.log("Component ready");
             VPNAppPermissions.requestApplist();
-            Sample.appPermissionsViewOpened.record();
+            VPN.recordGleanEvent("appPermissionsViewOpened");
+
             if (!vpnIsOff) {
-                Sample.appPermissionsViewWarning.record();
+                VPN.recordGleanEvent("appPermissionsViewWarning");
             }
         }
 
@@ -121,8 +116,7 @@ Item {
                 //% "VPN protects all apps by default. Turn off to choose which apps Mozilla VPN should not protect."
                 sublabelText: qsTrId("vpn.settings.protectAllApps.description")
 
-                //% "VPN protects all apps by default. Turn off to choose which apps Mozilla VPN should not protect."
-                toolTipTitleText: qsTrId("vpn.settings.protectAllApps.description")
+                toolTipTitleText: qsTrId("vpn.settings.protectAllApps")
 
                 toggleChecked: (!VPNSettings.protectSelectedApps)
 
@@ -138,7 +132,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.leftMargin: VPNTheme.theme.vSpacing
                 Layout.rightMargin: VPNTheme.theme.vSpacing
-                Layout.preferredWidth: parent.width
+                Layout.preferredWidth: parent.width - VPNTheme.theme.vSpacing * 2
                 Layout.maximumWidth: parent.width - VPNTheme.theme.vSpacing * 2
                 Layout.topMargin: VPNTheme.theme.vSpacing
                 searchBarPlaceholder: searchApps

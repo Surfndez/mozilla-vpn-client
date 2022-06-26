@@ -168,12 +168,19 @@ public class IOSControllerImpl : NSObject {
 
         let config = TunnelConfiguration(name: vpnName, interface: interface, peers: peerConfigurations)
 
-        self.configureTunnel(config: config, reason: reason, failureCallback: failureCallback)
+        self.configureTunnel(config: config, reason: reason, serverName: serverIpv4AddrIn + ":\(serverPort )", failureCallback: failureCallback)
     }
 
-    func configureTunnel(config: TunnelConfiguration, reason: Int, failureCallback: @escaping () -> Void) {
+    func configureTunnel(config: TunnelConfiguration, reason: Int, serverName: String, failureCallback: @escaping () -> Void) {
         let proto = NETunnelProviderProtocol(tunnelConfiguration: config)
         proto!.providerBundleIdentifier = vpnBundleID
+        proto!.disconnectOnSleep = false
+        proto!.serverAddress = serverName;
+
+        if #available(iOS 15.1, *) {
+            Logger.global?.log(message: "Activating includeAllNetworks")
+            proto!.includeAllNetworks = true
+        }
 
         tunnel!.protocolConfiguration = proto
         tunnel!.localizedDescription = vpnName

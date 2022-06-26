@@ -141,6 +141,16 @@ windows/split-tunnel/.status
 mozillavpn.js
 mozillavpn.wasm
 qtloader.js
+lottie_tests.html
+lottie_tests.js
+lottie_tests.wasm
+qtlogo.svg
+mozillavpn.html
+tests.html
+tests.js
+tests.wasm
+wasm/logviewer/main.js
+wasm/logviewer/index.html
 
 # WebExtension native app
 extension/app/mozillavpnnp

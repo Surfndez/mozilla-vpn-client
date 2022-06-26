@@ -7,7 +7,7 @@ message(Platform: wasm)
 DEFINES += MVPN_DUMMY
 DEFINES += MVPN_WASM
 
-QMAKE_CXXFLAGS *= -Werror
+#QMAKE_CXXFLAGS *= -Werror
 
 TARGET = mozillavpn
 

@@ -6,10 +6,24 @@
 #define INSPECTORUTILS_H
 
 #include <QObject>
+#include <QQuickItem>
+
 
 class InspectorUtils final {
  public:
-  static QObject* findObject(const QString& name);
+  // resolves any Query -> QObject
+  static QObject* findObject(const QString& query);
+  // resolves Query: #$handleNumber -> QObject
+  static QObject* findObjectByHandle(const QString& query);
+  // resolves Query: #$handleNumber.$propertyName -> QObject
+  static QObject* findObjectPropertyByHandle(const QString& query);
+
+  // Serializes the QQuickItem and nested Children
+  static QJsonObject serialize(QQuickItem* item);
+  // Serializes a QObject, does not query Children.
+  static QJsonObject serialize(QObject* item);
+
+  static void annotate(QObject* item);
 };
 
 #endif  // INSPECTORUTILS_H

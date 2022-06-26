@@ -308,6 +308,16 @@ static QList<InspectorCommand> s_commands{
                            !!InspectorUtils::findObject(arguments[1]);
                        return obj;
                      }},
+    InspectorCommand{"get_obj", "Retuns an object given a <query>", 1,
+                     [](InspectorHandler*, const QList<QByteArray>& arguments) {
+                       QJsonObject obj;
+                       QObject* target = InspectorUtils::findObject(arguments[1]);
+                       if(target == nullptr){
+                         obj["error"] = "Object not found";
+                       }
+                       obj["value"] = InspectorUtils::serialize(target);
+                       return obj;
+                     }},
 
     InspectorCommand{"list", "List all properties for an object", 1,
                      [](InspectorHandler*, const QList<QByteArray>& arguments) {
@@ -1134,55 +1144,9 @@ QJsonObject InspectorHandler::getViewTree() {
       continue;
     }
     QQuickItem* content = window->contentItem();
-    viewRoots.append(serialize(content));
+    viewRoots.append(InspectorUtils::serialize(content));
   }
   out["tree"] = viewRoots;
-  return out;
-}
-
-// static
-QJsonObject InspectorHandler::serialize(QQuickItem* item) {
-  QJsonObject out;
-  if (item == nullptr) {
-    return out;
-  }
-  out["__class__"] = getObjectClass(item);
-
-  // Todo: Check QObject subelements for the Layout Element
-  auto metaObject = item->metaObject();
-  int propertyCount = metaObject->propertyCount();
-  out["__propertyCount__"] = propertyCount;
-  QJsonArray props;
-  for (int i = 0; i < metaObject->propertyCount(); i++) {
-    auto property = metaObject->property(i);
-    if (!property.isValid()) {
-      continue;
-    }
-    QJsonObject prop;
-    auto name = property.name();
-    auto value = property.read(item);
-    if (value.canConvert<QJsonValue>()) {
-      out[name] = value.toJsonValue();
-    } else if (value.canConvert<QString>()) {
-      out[name] = value.toString();
-    } else if (value.canConvert<QStringList>()) {
-      auto list = value.toStringList();
-      QJsonArray somelist;
-      for (const QString& s : list) {
-        somelist.append(s);
-      }
-      out[name] = somelist;
-    } else {
-      out[name] = value.typeName();
-    }
-  }
-
-  QJsonArray subView;
-  auto children = item->childItems();
-  for (auto& c : children) {
-    subView.append(serialize(c));
-  }
-  out["subItems"] = subView;
   return out;
 }
 

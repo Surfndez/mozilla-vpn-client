@@ -387,32 +387,80 @@ static QList<InspectorCommand> s_commands{
                        return obj;
                      }},
 
-    InspectorCommand{"set_property", "Set a property value to an object", 4,
+    InspectorCommand{"set_property", "Set a property value to an object", 3,
                      [](InspectorHandler*, const QList<QByteArray>& arguments) {
                        QJsonObject obj;
 
-                       QVariant value;
-                       if (arguments[3] == "i") {
-                         value = arguments[4].toInt();
-                       } else if (arguments[3] == "s") {
-                         value = arguments[4];
-                       } else {
-                         obj["error"] = "Unsupported type. Use: i, s";
-                       }
-
-                       QObject* item = InspectorUtils::findObject(arguments[1]);
+                       auto query = arguments[1];
+                       auto propname = arguments[2];
+                       QVariant value = arguments[3];
+                       
+                       QObject* item = InspectorUtils::findObject(query);
                        if (!item) {
                          obj["error"] = "Object not found";
                          return obj;
                        }
-
-                       if (!item->setProperty(arguments[2], value)) {
+                       QMetaType proptype = item->property(propname).metaType();
+                       if(!value.canConvert(proptype)){
+                         obj["error"] = QString("Cannot Convert property to right type $0").arg(proptype.name());
+                         return obj;
+                       }
+                       if (!item->setProperty(propname, value)) {
                          obj["error"] = "Property is invalid";
                          return obj;
                        }
 
                        return obj;
                      }},
+    InspectorCommand{"observe_signal", "Observe a signal from a QObject: observe_signal #1234 colorChanged()", 2,
+                     [](InspectorHandler* handler, const QList<QByteArray>& arguments) {
+                       QJsonObject obj;
+
+                       auto query = arguments[1];
+                       auto signal_name = arguments[2];
+                       auto signature = QMetaObject::normalizedSignature(signal_name);
+
+                       QObject* item = InspectorUtils::findObject(query);
+                       if (!item) {
+                         obj["error"] = "Object not found";
+                         return obj;
+                       }
+                       logger.debug() << "looking signal " << signature;
+                        QMetaMethod signal = item->metaObject()->method(item->metaObject()->indexOfSignal(signature));
+                        QMetaMethod slot = handler->metaObject()->method(handler->metaObject()->indexOfSlot(QMetaObject::normalizedSignature("onObservedSignal()")));
+
+                        if(!signal.isValid()){
+                           obj["error"] = "Signal not found";
+                           return obj;
+                        }
+
+                        if(!slot.isValid()){
+                           obj["error"] = "Slot not found";
+                            return obj;
+                        }
+                        if(!QMetaObject::checkConnectArgs(signal,slot)){
+                            obj["error"] = "Signal/Slot not compatible";
+                            return obj;
+                        }
+
+                       if(!QObject::connect(item,signal,handler,slot)){
+                          obj["error"] = "Failed to setup connection";
+                          return obj;
+                       }
+                       return obj;
+                     }},
+    InspectorCommand{"unsubscribe", "Stop getting a signals from a QObject", 1,
+                     [](InspectorHandler* handler, const QList<QByteArray>& arguments) {
+                       QJsonObject obj;
+                       auto query = arguments[1];
+                       QObject* item = InspectorUtils::findObject(query);
+                       if (!item) {
+                         obj["error"] = "Object not found";
+                         return obj;
+                       }
+                       QObject::disconnect(item,0,handler,0);
+                       return obj;
+    }},
 
     InspectorCommand{"click", "Click on an object", 1,
                      [](InspectorHandler*, const QList<QByteArray>& arguments) {
@@ -992,6 +1040,7 @@ void InspectorHandler::initialize() {
 
 InspectorHandler::InspectorHandler(QObject* parent) : QObject(parent) {
   MVPN_COUNT_CTOR(InspectorHandler);
+  InspectorUtils::annotate(this);
 
   connect(LogHandler::instance(), &LogHandler::logEntryAdded, this,
           &InspectorHandler::logEntryAdded);
@@ -1167,4 +1216,17 @@ void InspectorHandler::itemsPicked(const QList<QQuickItem*>& objects) {
     s_itemPicker->deleteLater();
     s_itemPicker = nullptr;
   }
+}
+
+// 
+void InspectorHandler::onObservedSignal(){
+  QMetaMethod metaMethod = sender()->metaObject()->method(senderSignalIndex());
+  QJsonObject obj;
+  obj["type"] ="signal";  
+  obj["sender_handle"] = sender()->property("__inspectorhandle__").toString();
+  obj["sender_name"] = sender()->objectName();         
+  obj["signal"] = QString::fromLocal8Bit(metaMethod.name());
+  //obj["arg"] = value.toJsonValue();
+  logger.debug() << "BASTI EVENTSSS";
+  send(QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }

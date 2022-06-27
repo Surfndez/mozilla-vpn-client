@@ -149,7 +149,7 @@ QObject* InspectorUtils::findObjectPropertyByHandle(const QString& query) {
   if(out == nullptr){
     logger.error() << "findObjectPropertyByHandle -> Prop is nullptr " << parts.last();
   }
-  return out;
+  return out; // Todo: Find out why this wont work >:c
 }
 
 // static
@@ -188,7 +188,9 @@ QJsonObject InspectorUtils::serialize(QObject* item) {
     QJsonObject prop;
     auto name = property.name();
     auto value = property.read(item);
-    out["hasSignal"] = property.hasNotifySignal();
+    if(property.hasNotifySignal()){
+      out["signal"] = QString::fromLocal8Bit(property.notifySignal().name());
+    }
     out["writeable"] = property.isWritable();
     if (value.canConvert<QJsonValue>()) {
       out[name] = value.toJsonValue();
@@ -205,6 +207,43 @@ QJsonObject InspectorUtils::serialize(QObject* item) {
       out[name] = value.typeName();
     }
   }
+  // Methods: 
+  QJsonArray methods;
+  for (int i = 0; i < metaObject->methodCount(); i++) {
+    QMetaMethod meta_method = metaObject->method(i);
+    if(meta_method.access() != QMetaMethod::Access::Public){
+      // Don't expose private stuff for now.
+      continue; 
+    } 
+    if(meta_method.methodType() == QMetaMethod::MethodType::Constructor){
+      // Also don't expose the constructor. 
+      continue;
+    }
+    QJsonObject method;
+    method["name"] = QString::fromLocal8Bit(meta_method.name());
+    method["returns"] = meta_method.returnMetaType().name();
+    QJsonArray args;
+    for (int x = 0; x < meta_method.parameterCount(); x++) {
+      args.append(meta_method.parameterMetaType(x).name());
+    }
+    method["args"]=args;
+    
+    switch (meta_method.methodType())
+    {
+    case QMetaMethod::MethodType::Signal:
+       method["type"]="Signal";
+      break;
+    case QMetaMethod::MethodType::Method:
+       method["type"]="Method";
+      break;
+    case QMetaMethod::MethodType::Slot:
+       method["type"]="Slot";
+      break;
+    }
+
+    methods.append(method);
+  }
+  out["methods"]=methods;
   return out;
 }
 
@@ -224,3 +263,7 @@ void InspectorUtils::annotate(QObject* item) {
   s_handleMap.insert(s_handles,QPointer<QObject>(item));
   s_handles++;
 }
+
+//QVariant InspectorUtils::call(QObject* item, QString functionName, const QList<QVariant> args){
+//  
+//}

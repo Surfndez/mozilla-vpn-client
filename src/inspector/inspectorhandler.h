@@ -26,8 +26,12 @@ class InspectorHandler : public QObject {
   static QJsonObject getViewTree();
   static void itemsPicked(const QList<QQuickItem*>& objects);
 
+  void observeSignal(QObject * target, const QString& signalName);
+
   void recv(const QByteArray& buffer);
   virtual void send(const QByteArray& buffer) = 0;
+
+  Q_SLOT void onObservedSignal();
 
  protected:
   explicit InspectorHandler(QObject* parent);

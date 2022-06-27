@@ -9,6 +9,7 @@
 #include <QQuickItem>
 
 
+
 class InspectorUtils final {
  public:
   // resolves any Query -> QObject
@@ -24,6 +25,9 @@ class InspectorUtils final {
   static QJsonObject serialize(QObject* item);
 
   static void annotate(QObject* item);
+
+  // calls a function on a QObject with the given args
+  static QVariant call(QObject* item, QString functionName, const QList<QVariant> args);
 };
 
 #endif  // INSPECTORUTILS_H

@@ -17,49 +17,49 @@
       <location filename="addon.qml"/>
       <source>How do I connect to my printer or fax?</source>
       <translation type="unfinished"/>
-      <extracomment>Title in a guide block</extracomment>
+      <extracomment>Title in a composer block</extracomment>
     </message>
     <message id="guide.connecting_external_devices.block.c_2.l_1">
       <location filename="addon.qml"/>
       <source>Enable “Local network access” in your network settings</source>
       <translation type="unfinished"/>
-      <extracomment>Bullet ordered list item in a guide block</extracomment>
+      <extracomment>Bullet ordered list item in a composer block</extracomment>
     </message>
     <message id="guide.connecting_external_devices.block.c_2.l_2">
       <location filename="addon.qml"/>
       <source>Connect the printer or fax cable to your device’s port (wired) or via wireless</source>
       <translation type="unfinished"/>
-      <extracomment>Bullet ordered list item in a guide block</extracomment>
+      <extracomment>Bullet ordered list item in a composer block</extracomment>
     </message>
     <message id="guide.connecting_external_devices.block.c_2.l_4">
       <location filename="addon.qml"/>
       <source>Print or fax your documents as normal</source>
       <translation type="unfinished"/>
-      <extracomment>Bullet ordered list item in a guide block</extracomment>
+      <extracomment>Bullet ordered list item in a composer block</extracomment>
     </message>
     <message id="guide.connecting_external_devices.block.c_3">
       <location filename="addon.qml"/>
       <source>What other types of devices can I connect to?</source>
       <translation type="unfinished"/>
-      <extracomment>Title in a guide block</extracomment>
+      <extracomment>Title in a composer block</extracomment>
     </message>
     <message id="guide.connecting_external_devices.block.c_4">
       <location filename="addon.qml"/>
       <source>With “Local network access” turned on, you can also connect to devices like:</source>
       <translation type="unfinished"/>
-      <extracomment>Standard text in a guide block</extracomment>
+      <extracomment>Standard text in a composer block</extracomment>
     </message>
     <message id="guide.connecting_external_devices.block.c_5.l_1">
       <location filename="addon.qml"/>
       <source>Other computers and mobile phones</source>
       <translation type="unfinished"/>
-      <extracomment>Bullet unordered list item in a guide block</extracomment>
+      <extracomment>Bullet unordered list item in a composer block</extracomment>
     </message>
     <message id="guide.connecting_external_devices.block.c_5.l_2">
       <location filename="addon.qml"/>
       <source>Streaming sticks (Chromecast / Roku / Apple AirPlay)</source>
       <translation type="unfinished"/>
-      <extracomment>Bullet unordered list item in a guide block</extracomment>
+      <extracomment>Bullet unordered list item in a composer block</extracomment>
     </message>
   </context>
 </TS>

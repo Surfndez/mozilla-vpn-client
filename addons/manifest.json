@@ -3,27 +3,27 @@
   "addons": [
     {
       "id": "guide_03_adding_and_removing_devices",
-      "sha256": "b67c0f62d92c3af47c8f035266b007292a28efd7907096460d70eaa8836f78d2"
+      "sha256": "051258d25f05e51306e63e6c509beddf02a9e1f3c8ce62394c380f994153d9a8"
     },
     {
       "id": "tutorial_01_get_started",
-      "sha256": "0115245afda0ab1995ba1e14ac026983a089294fb077b96a3ba8f31bbb2d1b85"
+      "sha256": "4c65fbf5eb73c5d56fe635030b9bf178ca52747626860360f5702e99f39762b4"
     },
     {
       "id": "tutorial_02_connect_on_startup",
-      "sha256": "718bba1cc4d5f4bce45119f81880ecc8aa64d684c463451f5bacae99ef21a342"
+      "sha256": "0a04777100caef560ed7856c96baf1005a02a454ef1ebb792eb2a08535219863"
     },
     {
       "id": "guide_02_is_my_vpn_working_correctly",
-      "sha256": "3d5dd074ea4cc66fcab053b6ff339538967baf21ef5e46278987924e3a674b81"
+      "sha256": "3a64cf1323f2124527ed7d317e1c566671bb767052d167a27465cc1f64c54fde"
     },
     {
       "id": "guide_04_connecting_external_devices",
-      "sha256": "84d7d4affae364384ec1c47e770f33ba42896f72c401816ebc710d2e1c32e582"
+      "sha256": "142bd42f354802da42832a54df7ab8df4304946c075de9e02db03446bbd55509"
     },
     {
       "id": "guide_01_how_to_vpn",
-      "sha256": "ac58d37e98682d2214bf52149b6f11892cbf5de015769f91813946bf5764b147"
+      "sha256": "f0e9fca595bb600874e4c9498fcbff3d88852057499cb49226954ebb31cf32fc"
     }
   ]
 }

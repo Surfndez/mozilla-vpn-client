@@ -3,47 +3,47 @@
   "addons": [
     {
       "id": "guide_03_adding_and_removing_devices",
-      "sha256": "fe2fb2d5c82a62dd51d28001d4df7d696161e59c101a90f60ccfd097f09dbcb2"
+      "sha256": "3f8f59e9ca776bdbb40471768c643becdc7e83650a3f6d92439f76a3e87e72f3"
     },
     {
       "id": "tutorial_01_get_started",
-      "sha256": "28d31932aeb69c503d430f1aaab83405a1ca8ca19fba5e978694011741eca2ea"
+      "sha256": "160fb1695a77e55d691e40249f395a7c3de7cceb4d8c75a3dc8ce87eb39daa06"
     },
     {
       "id": "message_survey_28d_mobile",
-      "sha256": "a95fc6caf4130ab27d2518522d18078af7f5cf27f25eee1186767bacce775c49"
+      "sha256": "838003ea2970b563ea73e53f3bb733f5c11364938f508bfd682302ee324ddae1"
     },
     {
       "id": "message_survey_28d_desktop",
-      "sha256": "433a692ecff3dd6adb736bfdb294882c139faed1b75b7ce7f8214e5812673b0a"
+      "sha256": "643cecf8c5bc0c7b18f869a8e9b3fe39278cff2ce91a7c156a7c1123846db360"
     },
     {
       "id": "tutorial_02_connect_on_startup",
-      "sha256": "ca77403fbf7cd8a41cc20f4aa1d7a8f7eaf684fab75641dcbcc7f70fb462ffc3"
+      "sha256": "dc32fac747c3dfd9b30898a929f5d767992a58a44a98cb0fbfac080183a942e0"
     },
     {
       "id": "guide_02_is_my_vpn_working_correctly",
-      "sha256": "7c49516fe2b4d295ee4a1264db8939b6fe1ecf65338cafcecdd915b2efa57602"
+      "sha256": "2ba0c56b8a5166d8a0e8bddda6b08bcf4d447ebf72b1b2454dbf063d6e3ac6a2"
     },
     {
       "id": "guide_04_connecting_external_devices",
-      "sha256": "0010923cb03800ab2e60318e60e0de888e14348e116f644791c422077d0993b9"
+      "sha256": "fb5828488dbf5d615ea7b81805f4b0c3628d89995c068a954a41a5a7690a2fad"
     },
     {
       "id": "message_survey_staging_10s",
-      "sha256": "9bc26a04e4ec52694487dbf0e3635368d1baec7d18b9feb9c145881712a24257"
+      "sha256": "ae6532741754418c524a0ed174e083e19b557c2ccb93df5855c87629b72ef467"
     },
     {
       "id": "message_survey_staging_4s",
-      "sha256": "95e967086704d2d29f87f43a56a9903cd4c72c4edfaf90109585902803c2697a"
+      "sha256": "2b2d1497b3d000c2b5742b064e4c29108527c1b6d955e56ea2616f6311835831"
     },
     {
       "id": "message_survey_staging_locale",
-      "sha256": "987907e8a560a70cfaf4cb436d1b4228a1fb33bcc4ce0241662752fc1d3d4d76"
+      "sha256": "1a9a40e99b377a8bd6c55170d4420f7e15b5d7958377f30ee689934b6b518246"
     },
     {
       "id": "guide_01_how_to_vpn",
-      "sha256": "69bf31e9443d8ebc44835b4e4d3438db7abe5d26f8bff781007c81f308a7322d"
+      "sha256": "128a0fdac566c54c8811881de7066c38a8b01ca804fef33b6f6b5aecfe72e54e"
     }
   ]
 }

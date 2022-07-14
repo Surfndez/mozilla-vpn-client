@@ -6,8 +6,6 @@
 #include "leakdetector.h"
 #include "logger.h"
 #include "mozillavpn.h"
-#include "taskscheduler.h"
-#include "tasks/removedevice/taskremovedevice.h"
 
 #include <QEventLoop>
 #include <QJsonObject>
@@ -47,8 +45,6 @@ PushMessage::PushMessage(const QString& message)
   parseMessage(message);
 }
 
-PushMessage::~PushMessage() { MVPN_COUNT_DTOR(PushMessage); }
-
 /**
  * @brief Parses messages send from the push server.
  *
@@ -58,21 +54,12 @@ PushMessage::~PushMessage() { MVPN_COUNT_DTOR(PushMessage); }
 void PushMessage::parseMessage(const QString& message) {
   QJsonDocument doc = QJsonDocument::fromJson(message.toUtf8());
 
-  if (!doc.isNull()) {
-    if (doc.isObject()) {
-      QJsonObject obj;
-      obj = doc.object();
+  QJsonObject obj = doc.object();
 
-      m_messagePayload = obj.take("payload").toObject();
+  m_messagePayload = obj["payload"].toObject();
 
-      QString messageType = obj.take("type").toString();
-      m_messageType = messageTypeFromString(messageType);
-    } else {
-      logger.debug() << "Push message is a not a JSON object:" << message;
-    }
-  } else {
-    logger.debug() << "Push message is invalid JSON:" << message;
-  }
+  QString messageType = obj["type"].toString();
+  m_messageType = messageTypeFromString(messageType);
 }
 
 /**
@@ -84,7 +71,8 @@ void PushMessage::parseMessage(const QString& message) {
  * https://github.com/mozilla-services/guardian-website/blob/7da6d52b334e35bd858bd22c7add5cde7ced9ef2/server/websocket/messages.ts
  */
 // static
-PushMessage::MessageType PushMessage::messageTypeFromString(QString& str) {
+PushMessage::MessageType PushMessage::messageTypeFromString(
+    const QString& str) {
   if (str == "DEVICE_DELETED") return MessageType_DeviceDeleted;
 
 #ifdef UNIT_TEST
@@ -138,12 +126,10 @@ bool PushMessage::executeAction() {
  * Otherwise, deleted device will be deleted from the settings.
  */
 // static
-bool PushMessage::handleDeviceDeleted(QJsonObject& payload) {
-  bool executionResult = true;
-
-  const QString& publicKey = payload.take("publicKey").toString();
+bool PushMessage::handleDeviceDeleted(const QJsonObject& payload) {
+  const QString& publicKey = payload["publicKey"].toString();
   logger.debug() << publicKey;
-  if (publicKey.isNull() || publicKey.isEmpty()) {
+  if (publicKey.isEmpty()) {
     logger.error()
         << "Malformed message payload for DeviceDeleted message. Ignoring.";
     return false;
@@ -152,11 +138,11 @@ bool PushMessage::handleDeviceDeleted(QJsonObject& payload) {
   MozillaVPN* vpn = MozillaVPN::instance();
   Q_ASSERT(vpn);
   if (vpn->keys()->publicKey() == publicKey) {
-    logger.error() << "Current device has been deleted from this subscription.";
+    logger.info() << "Current device has been deleted from this subscription.";
     vpn->reset(true);
-    return executionResult;
+    return true;
   }
 
   MozillaVPN::instance()->deviceRemoved(publicKey);
-  return executionResult;
+  return true;
 }

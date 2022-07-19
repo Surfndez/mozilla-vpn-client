@@ -45,6 +45,8 @@ PushMessage::PushMessage(const QString& message)
   parseMessage(message);
 }
 
+PushMessage::~PushMessage() { MVPN_COUNT_DTOR(PushMessage); }
+
 /**
  * @brief Parses messages send from the push server.
  *

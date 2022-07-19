@@ -103,13 +103,15 @@ describe('PushMessage.handlers', function() {
 
       let devices = await vpn.getDevices();
       // Get a device from the list of devices that is not the current one.
-      let thirdDevice = devices.find(device => !device.currentDevice);
-      while(thirdDevice) {
+      let otherDevice = devices.find(device => !device.currentDevice);
+      // Delete each one of the devices that are not the current one,
+      // until only the current device is left.
+      while(otherDevice) {
         // Broadcast a message to delete the device.
         guardian.broadcastMessage(JSON.stringify({
           type: messageType,
           payload: {
-            publicKey: thirdDevice.publicKey,
+            publicKey: otherDevice.publicKey,
           }
         }));
 
@@ -120,7 +122,8 @@ describe('PushMessage.handlers', function() {
         });
 
         devices = await vpn.getDevices();
-        thirdDevice = devices.find(device => !device.currentDevice);
+        // Get another device that is not the current one.
+        otherDevice = devices.find(device => !device.currentDevice);
       }
     });
 

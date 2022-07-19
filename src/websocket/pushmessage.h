@@ -12,6 +12,8 @@
 class PushMessage final : public QObject {
   Q_OBJECT
  public:
+  ~PushMessage();
+
   PushMessage(const QString& message);
 
   bool executeAction();

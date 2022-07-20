@@ -4,6 +4,7 @@ import {customElement} from 'lit/decorators.js';
 import {Client} from './inspector/Client';
 
 import './elements/tab-navigation.js';
+import './views/view-connection'
 
 @customElement('app-inspector')
 export class InspectorShell extends LitElement {
@@ -14,8 +15,11 @@ export class InspectorShell extends LitElement {
         const args = new URLSearchParams(search);
 
         const connect = args.get("connect");
-        console.log("Starting connection with " + connect);
-        Client.connect(connect);
+        if(connect != null){
+            console.log("Starting connection with " + connect);
+            Client.connect(connect);
+        }
+        
     }
 
     static styles = css`
@@ -32,6 +36,15 @@ export class InspectorShell extends LitElement {
             align-items: center;
             flex-direction: column;
         }
+        .row {
+            display:flex;
+            flex-direction:row;
+            width: 100%;
+            justify-content: center;
+        }
+        .row.main{
+            height:100%
+        }
         main{
             flex-grow:1;
             width: 100%;
@@ -41,9 +54,6 @@ export class InspectorShell extends LitElement {
 
     connectedCallback(){
         super.connectedCallback();
-
-       
-
     }
 
     firstUpdated(changedProperties){
@@ -58,14 +68,19 @@ export class InspectorShell extends LitElement {
     render() {
         return html` 
         <div id="root">
-            <tab-navigation target="main">
-                <inspector-tab tag="view-connection">🔗Connection</inspector-tab>
-                <inspector-tab tag="view-shell">🐚 Console</inspector-tab>
-                <inspector-tab  tag="view-logs">📑 Logs</inspector-tab>
-                <inspector-tab  tag="view-network" command="fetch_network">📡 Network Inspector</inspector-tab>
-                <inspector-tab  tag="view-ui" command="view_tree">✨ QML Inspector</inspector-tab>
-            </tab-navigation>
-            <main></main>
+            <div class="row">
+                <pill-toggle id="connection-btn">Connection</pill-toggle>
+                <tab-navigation target="main">
+                    <inspector-tab tag="view-shell">🐚 Console</inspector-tab>
+                    <inspector-tab  tag="view-logs">📑 Logs</inspector-tab>
+                    <inspector-tab  tag="view-network" command="fetch_network">📡 Network Inspector</inspector-tab>
+                    <inspector-tab  tag="view-ui" command="view_tree">✨ QML Inspector</inspector-tab>
+                </tab-navigation>
+            </div>
+            <div class="row main">
+                <view-connection></view-connection>
+                <main></main>
+            </div>
         </div>
         `;
     

@@ -11,7 +11,7 @@ import { WebSocketClient } from './WebSocketClient'
 class NestedClient extends GenericDispatcher implements IClient {
     mClient: IClient = null;
 
-    connect(location: string): Promise<string> {
+    connect(location: string = "ws://localhost:1337"): Promise<string> {
         const url = new URL(location);
         if(url.protocol === 'wss:' || url.protocol === 'ws:'){
             this.mClient = new WebSocketClient();
@@ -36,11 +36,11 @@ class NestedClient extends GenericDispatcher implements IClient {
     }
 
     type(): string {
-        return this.mClient.type();
+        return this.mClient?.type();
     }
 
     currentURL(): string {
-        return this.mClient.currentURL();
+        return this.mClient?.currentURL();
     }
 }
 

@@ -55,7 +55,7 @@ export class TabNavigation extends LitElement {
       return
     }
    
-    const box = this.parentElement.querySelector(this.target)
+    const box = this.parentElement.parentElement.querySelector(this.target)
     if (!box) {
       console.error(`Tabview can't find target element: ${this.target}`)
       return

@@ -5,6 +5,7 @@ import { Client } from '../inspector/Client';
 const STATE_CONNECTING = "connecting";
 const STATE_CONNECTED = "connected";
 const STATE_DISCONNECTED = "disconnected";
+const STATE_EMBEDDING = "embedding";
 const HISTORY_KEY = "connection_history";
 
 const CONNECTING_EMOJIS = ['🤖','✨','🌍','⏳','⌚','⏰',]
@@ -40,6 +41,11 @@ export class ViewConnection extends LitElement {
     submitConnect(){
         let url = (<HTMLInputElement>this.shadowRoot.getElementById("connectInput")).value;
         this.connectTo(url);
+    }
+    // Load's a wasm blob of the client into the connection view and displays that.
+    loadWasm(input:String){
+      this.state = STATE_EMBEDDING
+
     }
     connectTo(input:string){
         let url: URL;
@@ -80,6 +86,8 @@ export class ViewConnection extends LitElement {
           case STATE_CONNECTING:
             return  this.connectingTemplate();
           case STATE_CONNECTED:
+            return  this.connectedTemplate();
+          case STATE_EMBEDDING:
             return  this.connectedTemplate();
         }
       }
@@ -142,7 +150,8 @@ export class ViewConnection extends LitElement {
           <button @click="${() => this.submitConnect()}">-></button>
         </div>
         ${this.history.length >0 ? this.historyTemplate():""}
-    </div>
+        <button @click="${() => this.loadWasm("lel")}">Load WASM</button>
+      </div>
     `
   }
 

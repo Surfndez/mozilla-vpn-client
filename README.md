@@ -211,7 +211,7 @@ cmake --build build
 
 This will produce the application bundle in `build/src/Mozilla VPN.app`.
 
-> **Note**: to open the application from the command line, run `open -n build/src/Mozilla\ VPN.app`.
+> **Note**: to open the application from the command line, run `build/src/Mozilla\ VPN.app/Contents/MacOS/Mozilla\ VPN`.
 
 5.  **Optional**: To build the installer package, we can specify the `pkg` target when
 building:

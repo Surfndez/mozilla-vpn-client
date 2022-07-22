@@ -45,7 +45,17 @@ Rectangle {
 
     onVisibleChanged: {
         if (visible) {
-            showAlert.start();
+            return startDelay.start();
+        }
+    }
+
+    Timer {
+        interval: 150
+        id: startDelay
+        running: false
+        repeat: false
+        onTriggered: {
+            if (visible) showAlert.start()
         }
     }
     // Private Properties, will be changed depnding on alertType
@@ -133,7 +143,7 @@ Rectangle {
             }
 
             PropertyChanges {
-                target: style;
+                target: style
                 alertColor: VPNTheme.theme.orange
                 alertHoverColor: VPNTheme.theme.orangeHovered
                 alertClickColor: VPNTheme.theme.orangePressed
@@ -262,10 +272,8 @@ Rectangle {
             state: parent.state
             opacity: alertBox.opacity === 1 ? 1 : 0
 
-            Behavior on color {
-                ColorAnimation {
-                    duration: 100
-                }
+            transitions: Transition {
+                    ColorAnimation { property: "color"; duration: 100 }
             }
             states: [
                 State {
@@ -353,6 +361,7 @@ Rectangle {
     }
 
     function remove() {
+        VPN.setAlert(VPN.NoAlert)
         if (alertBox.destructive){
             alertBox.destroy(100)
         }

@@ -141,7 +141,19 @@ VPNAlert {
                     alertText: qsTrId("vpn.alert.deviceDisconnectedAndLogout")
                     visible: true
                 }
+            },
+            State {
+                name: VPN.CopiedToClipboardConfirmationAlert
+                PropertyChanges {
+                    target: alertBox
+                    alertType: alertTypes.success
+                    alertText: VPNl18n.GlobalCopied
+                    duration: 2000
+                    destructive: true
+                    visible: true
+                }
             }
+
         ]
     }
 }

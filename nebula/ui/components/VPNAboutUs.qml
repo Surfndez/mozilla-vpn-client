@@ -82,26 +82,48 @@ Item {
             //% "Release version"
             //: Refers to the installed version. For example: "Release Version: 1.23"
             text: qsTrId("vpn.aboutUs.releaseVersion2")
+            Accessible.role: Accessible.StaticText
             anchors.top: mozillaText.bottom
             anchors.topMargin: 16
         }
 
-        TextEdit {
-            id: releaseVersion
+        VPNClickableRow {
+            property int marginOffset: VPNTheme.theme.windowMargin / 2
+
+            id: copyVersionNumber
+
+            Accessible.name: VPNl18n.AboutUsCopyVersionNumber.arg(releaseVersion.text)
             anchors.top: releaseLabel.bottom
-            anchors.topMargin: 8
-            text: VPN.buildNumber === "" ? VPN.versionString : (VPN.versionString + " (" + VPN.buildNumber + ")")
-            readOnly: true
-            wrapMode: Text.WordWrap
-            selectByMouse: true
+            anchors.left: parent.left
+            anchors.leftMargin: -marginOffset
+            anchors.right: parent.right
+            anchors.rightMargin: -marginOffset
+            onClicked: {
+                VPN.storeInClipboard(releaseVersion.text)
+                VPN.setAlert(VPN.CopiedToClipboardConfirmationAlert);
+            }
 
-            color: VPNTheme.theme.fontColor
-            font.family: VPNTheme.theme.fontInterFamily
-            font.pixelSize: VPNTheme.theme.fontSizeSmall
-            width: VPNTheme.theme.maxTextWidth
+            RowLayout {
+                id: versionRow
+                anchors.left: parent.left
+                anchors.leftMargin: parent.marginOffset
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: parent.marginOffset
 
-            Accessible.role: Accessible.StaticText
-            Accessible.name: text
+                VPNTextBlock {
+                    id: releaseVersion
+                    text: VPN.buildNumber === "" ? VPN.versionString : (VPN.versionString + " (" + VPN.buildNumber + ")")
+                    width: undefined
+                }
+                Image {
+                    objectName: "copyVersionNumberIcon"
+                    source: "qrc:/nebula/resources/copy.svg"
+                    fillMode: Image.PreserveAspectFit
+                    Layout.rightMargin: copyVersionNumber.marginOffset
+                    Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+                }
+            }
         }
     }
 

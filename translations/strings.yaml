@@ -323,6 +323,9 @@ settings:
 
 aboutUs:
   licenses: Licenses
+  copyVersionNumber:
+    value: Copy %1
+    comment: "Accessible name for a button. %1 is the version number of the VPN client."
 
 AndroidNotifications:
   GeneralNotifications:
@@ -693,4 +696,7 @@ global:
   goBack:
     value: Go back
     comment: Label for button used in intro modals to return to the app.
+  copied:
+    value: Copied!
+    comment: Confirmation banner displayed after clicking a button to copy something.
 

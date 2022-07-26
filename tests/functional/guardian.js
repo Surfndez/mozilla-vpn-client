@@ -19,6 +19,10 @@ module.exports = {
       autoAcceptConnections: true,
     });
 
+    wsServer.on('connection', ws => {
+      ws.on('error', err => console.log('WebSocket client error:', err));
+    });
+
     return constants.GUARDIAN_PORT;
   },
 

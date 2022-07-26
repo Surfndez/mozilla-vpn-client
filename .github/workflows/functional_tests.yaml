@@ -70,7 +70,7 @@ jobs:
         shell: bash
         run: |
           echo -n "::set-output name=tests::"
-          for test in $(find tests/functional -name 'test*.js' | sort); do
+          for test in $(find tests/functional -name 'testHeartbeat.js' | sort); do
             printf '{"name": "%s", "path": "%s"}' $(basename ${test%.js} | sed -n 's/test//p') $test
           done | jq -s -c
 

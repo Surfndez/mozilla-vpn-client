@@ -28,7 +28,7 @@ jobs:
         addons: "addons-addons/any"
       fetches:
         addons:
-            - artifact: public/build
+            - artifact: public/build/addons.zip
       worker:
           docker-image: {in-tree: wasm}
           max-run-time: 3600

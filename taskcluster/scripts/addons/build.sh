@@ -14,5 +14,4 @@ pip3 install -r requirements.txt
 
 python3 scripts/addon/generate_all.py
 
-cp -r addons/generated/addons /builds/worker/artifacts 
-
+zip -r addons/generated/addons /builds/worker/artifacts/addons.zip

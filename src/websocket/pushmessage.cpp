@@ -100,16 +100,16 @@ bool PushMessage::executeAction() {
       logger.debug() << "Executing action for 'DeviceDeleted'";
       return handleDeviceDeleted(m_messagePayload);
 
-    case MessageType_UnknownMessage:
-      logger.debug()
-          << "Attempted to execute action for unknown message. Ignoring.";
-      return false;
-
 #ifdef UNIT_TEST
     case MessageType_TestMessage:
       logger.debug() << "Executing action for 'TestMessage'";
       return true;
 #endif
+
+    default:
+      logger.debug()
+          << "Attempted to execute action for unknown message. Ignoring.";
+      return false;
   }
 }
 
